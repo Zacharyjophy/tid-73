@@ -1,0 +1,10 @@
+.venv/
+node_modules/
+.lab/
+*.sqlite*
+__pycache__/
+wallet*/
+*.key
+*.log
+.env
+

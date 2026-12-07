@@ -1,0 +1,1 @@
+{"name":"syndrel-lab","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node lab.mjs","test":"node scenarios.mjs","load":"node load.mjs"},"dependencies":{"ethers":"6.17.0","ganache":"7.9.2","solc":"0.8.30"}}

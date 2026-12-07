@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+interface IExecutionEvidence {
+    function accepted(bytes32 leaf, bytes calldata evidence) external view returns (bool);
+}
+
+contract Syndrel {
+    uint32 public constant CAP = 9344;
+    uint32 public constant PER_TIDE = 128;
+    uint64 public immutable start;
+    uint64 public immutable baseWork;
+    uint64 public immutable slope;
+    IExecutionEvidence public immutable gate;
+    mapping(uint32 => bytes32) public anchor;
+    mapping(uint32 => bytes32) public owner;
+    mapping(uint32 => mapping(bytes32 => bool)) public usedRoot;
+    mapping(uint32 => uint64) public sequence;
+    mapping(address => uint256) public credit;
+    struct Order { address payable payout; uint128 price; uint64 expiry; }
+    mapping(uint32 => Order) public offers;
+    event Open(uint32 indexed tide, bytes32 seed);
+    event Found(uint32 indexed slot, bytes32 root, uint64 nonce, bytes32 leaf);
+    event Offer(uint32 indexed slot,uint64 seq,uint128 price,address payout,uint64 expiry);
+    event Trade(uint32 indexed slot,uint64 seq,bytes32 buyer,uint128 price);
+
+    constructor(uint64 base,uint64 increment,IExecutionEvidence verifier){
+        require(base>1 && increment>0 && uint256(base)+uint256(increment)*(CAP-1)<2**56);
+        if(block.chainid!=31337) require(address(verifier).code.length>0 && base==2**40 && increment==2**32);
+        baseWork=base; slope=increment; gate=verifier; start=uint64(block.timestamp);
+    }
+    function open(uint32 tide) external {
+        require(tide<73 && block.timestamp>=uint256(start)+uint256(tide)*15 minutes);
+        if(anchor[tide]!=0) return;
+        bytes32 seed=blockhash(block.number-1);
+        require(seed!=0);
+        anchor[tide]=seed;
+        emit Open(tide,seed);
+    }
+    function work(uint32 slot) public view returns(uint256){
+        require(slot<CAP);
+        return uint256(baseWork)+uint256(slot)*slope;
+    }
+    function challenge(uint32 slot,bytes32 root) public view returns(bytes32){
+        bytes32 seed=anchor[slot/PER_TIDE];
+        require(slot<CAP && seed!=0 && root!=0);
+        return sha256(abi.encodePacked("SYNDREL/1",block.chainid,address(this),seed,slot,root));
+    }
+    function claim(uint32 slot,bytes32 root,uint64 nonce,bytes calldata evidence) external {
+        require(owner[slot]==0 && !usedRoot[slot][root]);
+        bytes32 c=challenge(slot,root);
+        bytes32 leaf=sha256(abi.encodePacked(bytes8(c),nonce,uint32(16384+slot),bytes2(0x8282),c));
+        require(uint256(uint64(bytes8(leaf))) < (uint256(1)<<64)/work(slot),"difficulty");
+        if(address(gate)!=address(0)) require(gate.accepted(leaf,evidence),"hardware");
+        usedRoot[slot][root]=true; owner[slot]=root;
+        emit Found(slot,root,nonce,leaf);
+    }
+    function orderMessage(uint32 slot, bytes32 next, Order calldata o) public view returns(bytes32){
+        return sha256(abi.encodePacked("SYNDREL/ORDER/1",block.chainid,address(this),slot,sequence[slot],owner[slot],next,o.payout,o.price,o.expiry));
+    }
+    // Lamport one-time verification. Each pair contains one opening and one public hash.
+    function order(uint32 slot, bytes32 next, Order calldata o, bytes calldata proof) external {
+        require(owner[slot]!=0 && next!=0 && !usedRoot[slot][next] && proof.length==16384);
+        require(o.price==0 || (o.payout!=address(0) && o.expiry>block.timestamp));
+        uint256 message=uint256(orderMessage(slot,next,o));
+        bytes memory pub=new bytes(16384);
+        for(uint256 i=0;i<256;i++){
+            bytes32 opening=bytes32(proof[i*64:i*64+32]);
+            bytes32 other=bytes32(proof[i*64+32:i*64+64]);
+            bytes32 revealed=sha256(abi.encodePacked(opening));
+            uint256 bit=(message>>(255-i)) & 1;
+            assembly ("memory-safe") {
+                let pos:=add(add(pub,32),mul(i,64))
+                mstore(add(pos,mul(32,bit)),revealed)
+                mstore(add(pos,mul(32,sub(1,bit))),other)
+            }
+        }
+        require(sha256(pub)==owner[slot],"ownership");
+        owner[slot]=next; usedRoot[slot][next]=true; sequence[slot]++;
+        offers[slot]=o;
+        emit Offer(slot,sequence[slot],o.price,o.payout,o.expiry);
+    }
+    function buy(uint32 slot,uint64 expected,bytes32 buyer) external payable {
+        Order memory o=offers[slot];
+        require(sequence[slot]==expected && o.price>0 && msg.value==o.price && block.timestamp<o.expiry);
+        require(buyer!=0 && !usedRoot[slot][buyer]);
+        delete offers[slot]; usedRoot[slot][buyer]=true; owner[slot]=buyer; sequence[slot]++;
+        credit[o.payout]+=msg.value;
+        emit Trade(slot,sequence[slot],buyer,o.price);
+    }
+    function withdraw() external {
+        uint256 value=credit[msg.sender];require(value>0);credit[msg.sender]=0;
+        (bool ok,)=msg.sender.call{value:value}("");require(ok);
+    }
+}
+
+
