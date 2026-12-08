@@ -55,6 +55,17 @@ Keep the terminal open. One run mines four stages, submits the claim, waits for 
 
 Record the printed slot number. If a claim is confirmed but redemption is interrupted or the gas balance is low, fund the same wallet and run `npm run mainnet -- redeem SLOT`. Running `npm run mainnet -- mine SLOT` on your existing claim also resumes redemption. No repeat mining or website visit is needed. These commands use the lot key derived by this CLI from the original mining wallet. A new run without a slot selects another available slot. Earlier clients keep their original behavior until updated.
 
+## Export a mining wallet
+
+Open a private terminal on the machine holding your encrypted keystore. Run one command for the secret you need:
+
+    npm run mainnet -- export private-key
+    npm run mainnet -- export mnemonic
+
+Enter the keystore password at the hidden prompt. Export runs offline, uses the same `TID_KEYSTORE` setting as mining, and displays the selected secret in the terminal. Anyone with that secret can control the wallet. Keep terminal recordings and screen sharing off; store the backup privately. Close the terminal after recording it.
+
+The mnemonic command also shows the derivation path for restoring the same account. Wallets created with the official `wallet` command include encrypted mnemonic data. Imported private-key-only keystores support private key export only. The original phrase cannot be reconstructed from a private key.
+
 ## Local demo quick start
 Install Node 22+, Python 3.11, a vendor OpenCL driver and an OpenCL GPU. Create and activate a Python virtual environment in the repository.
 

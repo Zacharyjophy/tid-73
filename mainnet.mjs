@@ -5,7 +5,6 @@ import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as E from 'ethers';
 import {recoverSaved,recoverOnChain} from './recovery.mjs';
-import {artifact, factory, sign} from './protocol.mjs';
 
 const REGISTRY = '0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2';
 const TIDE = '0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f';
@@ -16,7 +15,8 @@ const keystore = process.env.TID_KEYSTORE || path.join(os.homedir(), '.tid73', '
 function password(confirm = false) {
     if (!process.stdin.isTTY) throw Error('Open an interactive terminal to unlock the keystore.');
     const code = [
-        'import getpass,sys',
+        'import getpass,sys,warnings',
+        'warnings.simplefilter("error",getpass.GetPassWarning)',
         'p=getpass.getpass("Keystore password: ")',
         ...(confirm ? ['if len(p)<12 or p!=getpass.getpass("Repeat password: "): sys.exit("Use a matching password of at least 12 characters.")'] : []),
         'sys.stdout.buffer.write(p.encode("utf8"))'
@@ -44,7 +44,32 @@ async function run() {
         console.log('Mining wallet:', wallet.address, '\nBack up the encrypted file and password:', keystore);
         return;
     }
-    if (!['status','mine','redeem','recover'].includes(action)) throw Error('Commands: status | wallet | mine [slot] | recover | redeem <slot>');
+    if (action === 'export') {
+        if (!['private-key','mnemonic'].includes(slotArg) || process.argv.length !== 4) {
+            throw Error('Usage: npm run mainnet -- export private-key | mnemonic');
+        }
+        if (!process.stdin.isTTY || !process.stdout.isTTY || !process.stderr.isTTY) {
+            throw Error('Open a private interactive terminal to display wallet secrets.');
+        }
+        const encrypted = fs.readFileSync(keystore,'utf8');
+        if (!E.isKeystoreJson(encrypted)) throw Error('Expected an encrypted Ethereum V3 keystore.');
+        const pass = password();
+        let wallet;
+        try { wallet = await E.Wallet.fromEncryptedJson(encrypted,pass); }
+        catch { throw Error('Could not unlock the keystore. Check the password and wallet file.'); }
+        if (slotArg === 'mnemonic' && !wallet.mnemonic?.phrase) {
+            throw Error('This keystore has no recoverable mnemonic. Use export private-key to back up this wallet.');
+        }
+        console.log('Wallet:',wallet.address);
+        if (slotArg === 'private-key') console.log('Private key:',wallet.privateKey);
+        else {
+            console.log('Derivation path:',wallet.path);
+            console.log('Recovery phrase:',wallet.mnemonic.phrase);
+        }
+        return;
+    }
+    if (!['status','mine','redeem','recover'].includes(action)) throw Error('Commands: status | wallet | mine [slot] | recover | redeem <slot> | export private-key | export mnemonic');
+    const {artifact, factory, sign} = await import('./protocol.mjs');
     const provider = new E.JsonRpcProvider(process.env.TID_RPC_URL || 'https://ethereum-rpc.publicnode.com');
     try {
         if ((await provider.getNetwork()).chainId !== 1n) throw Error('Ethereum mainnet required.');
