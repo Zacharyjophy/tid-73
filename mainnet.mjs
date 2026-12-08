@@ -11,7 +11,7 @@ const args=process.argv.slice(2);
 let symbol=process.env.TID_SYMBOL || 'TIDE';
 const selector=args.indexOf('--asset');
 if(selector>=0){
-    if(!['status','mine','recover','redeem'].includes(args[0]) || selector!==args.length-2 || !/^[A-Z]{3,8}$/.test(args[selector+1])) throw Error('Use --asset followed by a registered ticker.');
+    if(!['status','mine','recover','redeem'].includes(args[0]) || selector!==args.length-2 || !/^(?:[A-Z]{3,8}|[0-9]{2,8})$/.test(args[selector+1])) throw Error('Use --asset followed by a registered ticker.');
     symbol=args[selector+1];
     args.splice(selector,2);
 }
@@ -81,7 +81,7 @@ async function run() {
     const provider = new E.JsonRpcProvider(process.env.TID_RPC_URL || 'https://ethereum-rpc.publicnode.com');
     try {
         if ((await provider.getNetwork()).chainId !== 1n) throw Error('Ethereum mainnet required.');
-        const registry = new E.Contract(REGISTRY, factory.abi, provider);
+        const registry = new E.Contract(/^[0-9]+$/.test(symbol)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':REGISTRY, factory.abi, provider);
         const registered=await registry.asset(symbol);
         if(registered===E.ZeroAddress || (symbol==='TIDE' && registered!==tokenAddress)) throw Error('Unknown official asset.');
         tokenAddress=registered;

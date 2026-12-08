@@ -121,7 +121,7 @@ issueButton.onclick=async()=>{
   if(!contract)throw Error('Connect an Ethereum mainnet wallet to issue.');
   const signer=contract.runner;
   if((await signer.provider.getNetwork()).chainId!==1n)throw Error('Switch to Ethereum mainnet.');
-  const registry=new ethers.Contract('0x2aBa65ce5616d979E336C2b910617c4c74692db9',[
+  const registry=new ethers.Contract(/^[0-9]+$/.test(terms.ticker)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':'0x2aBa65ce5616d979E336C2b910617c4c74692db9',[
    'function asset(string) view returns(address)','function launchFee() view returns(uint256)',
    'function treasury() view returns(address)','function issuePaid(string,uint64,uint128) payable returns(address)',
    'event Issued(string ticker,address indexed token,address indexed issuer,uint64 unitsPerLot)'
@@ -295,7 +295,7 @@ async function syncAssetDirectory(){
   const res=await fetch('/market.json',{cache:'no-cache',signal:AbortSignal.timeout(9000)});
   if(!res.ok)throw Error();
   const data=await res.json(),entries=Object.entries(data.assets).reverse();
-  if(entries.some(([address,asset])=>!ethers.isAddress(address)||!/^[A-Z]{3,8}$/.test(asset.symbol)))throw Error();
+  if(entries.some(([address,asset])=>!ethers.isAddress(address)||!/^(?:[A-Z]{3,8}|[0-9]{2,8})$/.test(asset.symbol)))throw Error();
   const key=JSON.stringify(entries.map(([address,asset])=>[address,asset.symbol]));
   if(directoryKey!==key){assetDirectory.replaceChildren(...entries.map(([address,asset])=>assetCard(address,asset)));directoryKey=key}
   entries.forEach(([,asset],i)=>updateMiningCard(assetDirectory.children[i],asset,data.timestamp));

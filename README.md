@@ -9,6 +9,8 @@ The [official website](https://tid73.xyz) shows mainnet issuance, recent claims,
 | Contract | Current official address |
 | --- | --- |
 | Official issuance registry (0.01 ETH per launch) | [0x2aBa65ce5616d979E336C2b910617c4c74692db9](https://etherscan.io/address/0x2aBa65ce5616d979E336C2b910617c4c74692db9) |
+| Numeric ticker issuance registry | [0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E](https://etherscan.io/address/0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E) |
+| 73 asset | [0xCf711863Ef197900C38F0aCd12404D45f40d21Bf](https://etherscan.io/address/0xCf711863Ef197900C38F0aCd12404D45f40d21Bf) |
 | Original TIDE registry | [0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2](https://etherscan.io/address/0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2) |
 | TIDE asset and marketplace | [0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f](https://etherscan.io/address/0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f) |
 
@@ -23,6 +25,8 @@ The [original registry](https://etherscan.io/address/0xf8299a9F51F2BfC2BA18a171f
 ## Launch an asset
 
 Open [Launchpad](https://tid73.xyz/#launchpad) and review the ticker, reward per lot and ETH claim price. Choose the current registry schedule to issue on Ethereum mainnet. The issuing wallet pays 0.01 ETH plus network gas. The contract deploys the asset and sends the issuance fee to the protocol treasury in one transaction. Custom schedules are available for planning only. Once the confirmed issuance has been indexed, the asset appears in Market.
+
+Numeric tickers use 2–8 digits. To mine 73, run `npm run mainnet -- mine --asset 73` after completing miner setup. Each lot redeems for 1,000 units.
 
 The CLI uses TIDE by default. Use **Copy mining command** in the Launchpad directory for the selected ticker. For example, `npm run mainnet -- mine --asset TIDE` selects TIDE on Windows, macOS and Linux. The `TID_SYMBOL` environment variable is also supported. For a paid claim, set `TID_MAX_CLAIM_ETH` to the maximum ETH claim price you accept. Network gas is additional. Run `npm run mainnet -- status` to check the contract and price.
 

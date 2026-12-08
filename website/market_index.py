@@ -8,7 +8,7 @@ from indexer import CLOSED, FOUND, FIRST, POSTED, SITE, ZERO, rpc, save
 REGISTRY = '0x2aba65ce5616d979e336c2b910617c4c74692db9'
 TIDE = '0xa5e5d8239144c7dff50a5e75c414b9ac79c44b8f'
 ISSUED = '0xdb5223e0ef73693915cdacfaee2c7f4d083e9fdf265bf378e800d75a4248498c'
-CHECKPOINT = Path(os.environ.get('TID_DATA_DIR', '/var/lib/tid73')) / 'market-mining-checkpoint.json'
+CHECKPOINT = Path(os.environ.get('TID_DATA_DIR', '/var/lib/tid73')) / 'market-numeric-checkpoint.json'
 
 
 def logs(addresses, topics, start, end):
@@ -57,7 +57,7 @@ def update():
     for start in range(state['block'] + 1, end + 1, 500):
         last = min(start + 499, end)
         block = rpc('eth_getBlockByNumber', [hex(last), False])
-        for event in logs(REGISTRY, [ISSUED], start, last):
+        for event in logs([REGISTRY, '0x6f27c16cfa98c44dc825335a60bf7b0d18977a5e'], [ISSUED], start, last):
             raw = bytes.fromhex(event['data'][2:])
             offset = int.from_bytes(raw[:32], 'big')
             length = int.from_bytes(raw[offset:offset+32], 'big')

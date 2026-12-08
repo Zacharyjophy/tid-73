@@ -151,7 +151,7 @@
   try{
    if(!contract)await connect();
    const a=assetContract(),addr=account,token=selected;
-   const reg=new ethers.Contract(registry,['function asset(string) view returns(address)'],a.runner.provider);
+   const reg=new ethers.Contract(/^[0-9]+$/.test(symbol())?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':registry,['function asset(string) view returns(address)'],a.runner.provider);
    if((await reg.asset(symbol())).toLowerCase()!==token)throw Error('Registry address mismatch. Refresh the market.');
    const {summary,method,args,ids=[]}=prepare(a);
    if(!confirm(summary+'\nNetwork gas is additional. Continue?')){status('Review cancelled.');return}
