@@ -76,3 +76,74 @@ planner.onsubmit=e=>{
   out.textContent=(draft?'Design only · ':'')+(cap*units).toLocaleString('en-US')+' '+ticker+' maximum · '+units.toLocaleString('en-US')+' per lot · '+ethers.formatEther(price)+' ETH per claim · final unlock '+(((cap-1n)/batch)*minutes).toLocaleString('en-US')+' minutes after launch.';
  }catch(e){out.textContent='Check the lot reward and ETH price.'}
 };
+
+const portfolio=document.querySelector('#portfolio');
+const rows=document.querySelector('#walletRows');
+const more=document.querySelector('#moreTokens');
+let portfolioRun=0,nextTokens=null,knownTokens;
+const commonTokens=[
+ ['USDC','0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',6],
+ ['USDT','0xdac17f958d2ee523a2206206994597c13d831ec7',6],
+ ['WETH','0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2',18],
+ ['DAI','0x6b175474e89094c44da98b954eedeac495271d0f',18]
+];
+function assetRow(symbol,value,address){
+ const row=document.createElement('div'),amount=document.createElement('span');
+ row.className='ledger';amount.textContent=value;
+ row.append(address?explorer('token',address,symbol):symbol,amount);rows.append(row);
+}
+function units(value,decimals){
+ const [whole,fraction]=ethers.formatUnits(value,decimals).split('.');
+ return BigInt(whole).toLocaleString('en-US')+(fraction&&fraction!=='0'?'.'+fraction:'');
+}
+async function discoverTokens(run){
+ more.disabled=true;
+ const params=new URLSearchParams({...nextTokens,type:'ERC-20'});
+ try{
+  const res=await fetch('https://eth.blockscout.com/api/v2/addresses/'+account+'/tokens?'+params,{signal:AbortSignal.timeout(8000),referrerPolicy:'no-referrer'});
+  if(!res.ok)throw Error();
+  const page=await res.json();
+  if(run!==portfolioRun)return;
+  for(const item of page.items){
+   const token=item.token,addr=(token.address_hash||token.address||'').toLowerCase();
+   if(!ethers.isAddress(addr)||knownTokens.has(addr)||!token.symbol||token.decimals==null||BigInt(item.value)<=0n)continue;
+   assetRow(token.symbol,units(item.value,Number(token.decimals)),addr);knownTokens.add(addr);
+  }
+  nextTokens=page.next_page_params;more.hidden=!nextTokens;
+  document.querySelector('#discovery').textContent='Additional ERC-20 balances indexed by Blockscout.';
+ }catch{if(run===portfolioRun){document.querySelector('#discovery').textContent='Token index unavailable. Check any ERC-20 by contract below.';more.hidden=false;more.textContent='Retry token index'}}
+ finally{if(run===portfolioRun)more.disabled=false}
+}
+async function openPortfolio(){
+ const run=++portfolioRun,owner=account,provider=contract.runner.provider;
+ knownTokens=new Set([contract.target.toLowerCase()]);nextTokens=null;
+ rows.replaceChildren();more.hidden=true;more.textContent='Load more tokens';
+ document.querySelector('#portfolioAddress').textContent=owner;
+ document.querySelector('#discovery').textContent='Checking wallet balances…';
+ document.querySelector('#tokenResult').textContent='';document.querySelector('#tokenLookup').reset();
+ assetRow('TIDE',document.querySelector('#balance').textContent,contract.target);
+ portfolio.showModal();
+ await Promise.allSettled([
+  provider.getBalance(owner).then(value=>{if(run===portfolioRun)assetRow('ETH',units(value,18))}).catch(()=>{if(run===portfolioRun)assetRow('ETH','Unavailable')}),
+  ...commonTokens.map(async ([symbol,address,decimals])=>{
+   const token=new ethers.Contract(address,['function balanceOf(address) view returns(uint256)'],provider);
+   const value=await token.balanceOf(owner);
+   if(run===portfolioRun&&value>0n&&!knownTokens.has(address)){knownTokens.add(address);assetRow(symbol,units(value,decimals),address)}
+  }),discoverTokens(run)
+ ]);
+}
+more.onclick=()=>discoverTokens(portfolioRun);
+document.querySelector('#closeWallet').onclick=()=>portfolio.close();
+portfolio.onclose=()=>{portfolioRun++};
+document.querySelector('#walletHistory').onclick=()=>{portfolio.close();holderSearch.value=account;holderSearch.dispatchEvent(new Event('input'))};
+let lookupTokenVersion=0;
+document.querySelector('#tokenLookup').onsubmit=async e=>{
+ e.preventDefault();const run=portfolioRun,id=++lookupTokenVersion,out=document.querySelector('#tokenResult');
+ try{
+  const address=ethers.getAddress(new FormData(e.target).get('token').trim());
+  out.textContent='Reading contract…';
+  const token=new ethers.Contract(address,['function balanceOf(address) view returns(uint256)','function symbol() view returns(string)','function decimals() view returns(uint8)'],contract.runner.provider);
+  const [value,symbol,decimals]=await Promise.all([token.balanceOf(account),token.symbol(),token.decimals()]);
+  if(run===portfolioRun&&id===lookupTokenVersion)out.textContent=units(value,decimals)+' '+symbol;
+ }catch{if(run===portfolioRun&&id===lookupTokenVersion)out.textContent='Could not read this ERC-20 contract on Ethereum mainnet.'}
+};

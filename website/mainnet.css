@@ -2,3 +2,7 @@
 button[aria-pressed=true]{background:#e8eae7;color:#101113}
 
 #lookupResult,#planResult{display:block;margin:12px 0;font-variant-numeric:tabular-nums}header #connect{max-width:100%;overflow-wrap:anywhere}header nav{flex-wrap:wrap}@media(max-width:650px){header nav{gap:2px}header nav a{padding:6px 4px}}
+
+.supplyCap{display:block;font-variant-numeric:tabular-nums}
+#portfolio{color:inherit;background:#111214;border:1px solid #45464a;border-radius:10px;width:min(30rem,92vw);max-height:80vh;padding:1.4rem}
+#portfolio::backdrop{background:#000a}#portfolioAddress,#tokenResult{overflow-wrap:anywhere}#portfolio .ledger{align-items:baseline}#portfolio .ledger span{overflow-wrap:anywhere;text-align:right}#portfolio input{width:100%}#portfolio h2{margin:0}

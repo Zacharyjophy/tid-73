@@ -50,6 +50,7 @@ async function walletBalances(){
 }
 async function connect(interactive=true){
  const version=++walletVersion,provider=window.ethereum;
+ if(publicSite&&$('#portfolio').open)$('#portfolio').close();
  account=null;contract=null;walletButton.title='';$('#balance').textContent='—';$('#credit').textContent='—';
  walletButton.disabled=true;walletButton.textContent=interactive?'Connecting…':'Connect wallet';
  try{
@@ -70,7 +71,7 @@ async function connect(interactive=true){
  finally{if(version===walletVersion){walletButton.disabled=false;if(!account&&!walletButton.title)walletButton.textContent='Connect wallet';if(state)renderOrders()}}
 }
 async function act(plan){if(busy)return;busy=true;try{if(!contract)await connect();const [summary,send]=plan();if(!confirm(summary+'\nNetwork gas is additional. Submit?'))return;const tx=await send();note('Submitted · '+tx.hash);await tx.wait();note('Confirmed · '+tx.hash);await refresh()}catch(e){note(e.shortMessage||e.message)}finally{busy=false}}
-walletButton.onclick=()=>{if(account&&publicSite){location.hash='holders';holderSearch.value=account;holderSearch.dispatchEvent(new Event('input'));return}connect().catch(()=>{})};
+walletButton.onclick=()=>{if(account&&publicSite){openPortfolio();return}connect().catch(()=>{})};
 for(const ev of ['accountsChanged','chainChanged'])window.ethereum?.on?.(ev,()=>connect(false).catch(()=>{}));
 if(publicSite)connect(false).catch(()=>{});
 function purchase(rows){const subtotal=rows.reduce((n,r)=>n+ethers.parseEther(r.price),0n),fee=rows.reduce((n,r)=>n+ethers.parseEther(r.price)/50n,0n),total=subtotal+fee,units=rows.reduce((n,r)=>n+BigInt(r.amount),0n),ids=rows.map(r=>r.id);return ['Buy '+ids.length+' groups for '+fmt(units)+' TIDE, total '+ethers.formatEther(total)+' ETH including '+ethers.formatEther(fee)+' ETH buyer fee. Gas is separate. Orders: '+ids.join(', '),()=>contract.sweep(ids,{value:total})]}
