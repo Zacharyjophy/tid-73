@@ -24,14 +24,14 @@ def logs(addresses, topics, start, end):
 REDEEMED = '0xa779c6b617217cffe58184e2af6c96f51d1858f3de69cb4cd39d71f243ca43c9'
 
 
-def mint_price_wei(address, block):
-    return str(int(rpc('eth_call', [dict(to=address, data='0x6817c76c'), hex(block)]), 16))
+def mint_price_wei(address):
+    return str(int(rpc('eth_call', [dict(to=address, data='0x6817c76c'), 'latest']), 16))
 
 
-def new_asset(address, symbol, reward, block):
-    start = int(rpc('eth_call', [dict(to=address, data='0xbe9a6555'), hex(block)]), 16)
+def new_asset(address, symbol, reward):
+    start = int(rpc('eth_call', [dict(to=address, data='0xbe9a6555'), 'latest']), 16)
     return dict(symbol=symbol, orders={}, volumeWei='0', filled=0, recent=[],
-                start=start, mintPriceWei=mint_price_wei(address, block), unitsPerLot=str(reward), claims=0, redeemedLots=0)
+                start=start, mintPriceWei=mint_price_wei(address), unitsPerLot=str(reward), claims=0, redeemedLots=0)
 
 
 @lru_cache(maxsize=512)
@@ -65,12 +65,12 @@ def update():
     if state and rpc('eth_getBlockByNumber', [hex(state['block']), False])['hash'] != state['hash']:
         state = None
     if state is None:
-        state = dict(block=FIRST - 1, assets={TIDE: new_asset(TIDE, 'TIDE', 1000, end)})
+        state = dict(block=FIRST - 1, assets={TIDE: new_asset(TIDE, 'TIDE', 1000)})
     output = SITE / 'market.json'
     book = state['assets']
     missing_prices = [address for address, asset in book.items() if 'mintPriceWei' not in asset]
     for address in missing_prices:
-        book[address]['mintPriceWei'] = mint_price_wei(address, end)
+        book[address]['mintPriceWei'] = mint_price_wei(address)
     if state['block'] == end and missing_prices:
         save(CHECKPOINT, state)
     if state['block'] == end and output.exists() and not missing_prices:
@@ -84,11 +84,11 @@ def update():
             length = int.from_bytes(raw[offset:offset+32], 'big')
             symbol = raw[offset+32:offset+32+length].decode('ascii')
             address = '0x' + event['topics'][1][-40:]
-            book[address] = new_asset(address, symbol, int.from_bytes(raw[32:64], 'big'), last)
+            book[address] = new_asset(address, symbol, int.from_bytes(raw[32:64], 'big'))
             if event['address'].lower() in STANDARD_REGISTRIES:
                 book[address].update(standardMining=True, interval=900, standardRegistry=event['address'].lower())
             if event['address'].lower() == PAID_REGISTRY:
-                book[address].update(paidMining=True, interval=int(rpc('eth_call', [dict(to=address, data='0x343054cd'), hex(last)]), 16))
+                book[address].update(paidMining=True, interval=int(rpc('eth_call', [dict(to=address, data='0x343054cd'), 'latest']), 16))
         addresses = list(book)
         for i in range(0, len(addresses), 32):
             events = logs(addresses[i:i+32], [POSTED, CLOSED, FOUND, REDEEMED], start, last)
