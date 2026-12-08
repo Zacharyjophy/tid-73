@@ -65,7 +65,8 @@
   const version=++balanceVersion,addr=account||authorizedAddress,token=selected,c=contract;
   const hint=el('walletReadStatus'),withdraw=el('withdraw');
   const display=(b,v)=>{el('marketBalance').textContent=b;el('marketCredit').textContent=v};
-  withdraw.disabled=true;
+  withdraw.textContent=wrongNetwork?'Switch network to withdraw':'Withdraw proceeds';
+  withdraw.disabled=!wrongNetwork;
   if(!addr){display('—','—');hint.textContent='Connect a wallet to see its balances.';return}
   if(!snapshot?.assets[token]){display('Loading…','Loading…');hint.textContent='Loading market data…';return}
   const chainHint=wrongNetwork?' · Switch to Ethereum mainnet to transact.':'';
@@ -77,11 +78,13 @@
     readOnlyProvider??=new ethers.JsonRpcProvider('https://ethereum-rpc.publicnode.com',1,{staticNetwork:true});
     reader=new ethers.Contract(token,abi,readOnlyProvider);
    }else{display('Loading…','Loading…');return}
-   const [b,v]=await Promise.allSettled([reader.balanceOf(addr),reader.credit(addr)]);
+   const [b,v,gasBalance]=await Promise.allSettled([reader.balanceOf(addr),reader.credit(addr),reader.runner.provider.getBalance(addr)]);
    if(version!==balanceVersion||c!==contract||token!==selected)return;
    display(b.status==='fulfilled'?fmt(b.value)+' '+symbol():'Unavailable',
     v.status==='fulfilled'?eth(v.value)+' ETH':'Unavailable');
-   withdraw.disabled=!c||v.status!=='fulfilled'||v.value===0n;
+   withdraw.disabled=!wrongNetwork && (!c||v.status!=='fulfilled'||v.value===0n);
+   if(v.status==='fulfilled'&&v.value>0n&&gasBalance.status==='fulfilled'&&gasBalance.value===0n)
+    hint.textContent=addr+' · This wallet has 0 ETH on Ethereum mainnet. Add ETH for withdrawal gas.'+chainHint;
    if(b.status==='rejected'||v.status==='rejected')hint.textContent=addr+' · Balance read delayed. Retrying.'+chainHint;
   }catch{if(version===balanceVersion){display('Unavailable','Unavailable');hint.textContent='Ethereum balance read failed. Retrying.'+chainHint}}
  }
@@ -188,7 +191,19 @@
  el('post').oninput=()=>{try{const q=quote();el('postSum').textContent=q.g+' groups · '+fmt(q.g*q.n)+' '+symbol()+' · seller receives '+eth(q.g*(q.v-q.v/50n))+' ETH'}catch{el('postSum').textContent='Enter a quantity and price for each group.'}};
  el('post').onsubmit=e=>{e.preventDefault();transact(a=>{const {g,n,v}=quote();return {summary:'List '+g+' groups of '+fmt(n)+' '+symbol()+' at '+eth(v)+' ETH each. Net per sale: '+eth(v-v/50n)+' ETH.',method:a.postGroups,args:[n,v,g]}})};
  el('send').onsubmit=e=>{e.preventDefault();transact(a=>{const f=new FormData(e.target),to=ethers.getAddress(f.get('to')),qty=BigInt(f.get('qty'));if(qty<=0n||to===ethers.ZeroAddress)throw Error('Invalid recipient or amount.');return {summary:'Send '+fmt(qty)+' '+symbol()+' to '+to,method:a.transfer,args:[to,qty]}})};
- el('withdraw').onclick=()=>transact(a=>({summary:'Withdraw '+symbol()+' market proceeds to '+account,method:a.withdraw,args:[]}));
+ el('withdraw').onclick=async()=>{
+  if(wrongNetwork){
+   try{await connect();await balances();status('Review the mainnet balance before withdrawing.')}
+   catch(e){status(e.code===4001?'Network switch declined. Select Ethereum mainnet in your wallet and retry.':e.shortMessage||e.message)}
+   return;
+  }
+  let gasBalance;
+  try{if(contract)gasBalance=await contract.runner.provider.getBalance(account)}catch{status('Could not check gas balance. Please retry.');return}
+  if(gasBalance===0n){
+   status('Add ETH to this wallet on Ethereum mainnet to pay gas, then withdraw.');return;
+  }
+  return transact(a=>({summary:'Withdraw '+symbol()+' market proceeds to '+account,method:a.withdraw,args:[]}));
+ };
  el('moreOrders').onclick=()=>{limit+=24;render()};
  window.addEventListener('storage',e=>{if(e.key===storageKey)render()});
  window.addEventListener('hashchange',refreshBook);document.addEventListener('visibilitychange',refreshBook);

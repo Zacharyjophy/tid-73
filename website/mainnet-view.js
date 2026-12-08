@@ -8,19 +8,23 @@ function holders(){
  if(!publicState)return;
  const source=showSenders?(publicState.claimSenders||[]):publicState.holders;
  document.querySelector('#ledgerCaption').textContent=showSenders?'Distinct transaction senders and their confirmed claims. Lot ownership can change after a claim.':'Positive TIDE balances at the indexed block.';
- const rows=source.filter(([a])=>a.includes(holderSearch.value.trim().toLowerCase()));
+ const rows=source.map(([address,amount],i)=>[address,amount,i+1]).filter(([a])=>a.includes(holderSearch.value.trim().toLowerCase()));
  const pages=Math.max(1,Math.ceil(rows.length/20));holderPage=Math.min(holderPage,pages-1);
  const list=document.querySelector('#holderPage');list.replaceChildren();
  if(!rows.length)list.textContent=source.length?'No matching addresses.':showSenders?'No confirmed claims yet.':'No redeemed TIDE balances at this block.';
- for(const [address,amount] of rows.slice(holderPage*20,holderPage*20+20)){
-  const row=document.createElement('div');row.className='ledger';row.append(explorer('address',address,address),number(amount)+(showSenders?' claims':' TIDE'));list.append(row);
+ for(const [address,amount,rank] of rows.slice(holderPage*20,holderPage*20+20)){
+  const row=document.createElement('div');row.className='ledger';row.append(explorer('address',address,'#'+rank+' · '+address),number(amount)+(showSenders?' claims':' TIDE'));list.append(row);
  }
  document.querySelector('#pageNumber').textContent=(holderPage+1)+' / '+pages;
  document.querySelector('#prevPage').disabled=holderPage===0;document.querySelector('#nextPage').disabled=holderPage+1>=pages;
 }
-for(const [id,mode] of [['#viewHolders',false],['#viewMiners',true]])document.querySelector(id).onclick=()=>{
- showSenders=mode;holderPage=0;document.querySelector('#viewHolders').setAttribute('aria-pressed',String(!mode));document.querySelector('#viewMiners').setAttribute('aria-pressed',String(mode));holders()
-};
+function setLedgerMode(mode){
+ showSenders=mode;holderPage=0;
+ document.querySelector('#viewHolders').setAttribute('aria-pressed',String(!mode));
+ document.querySelector('#viewMiners').setAttribute('aria-pressed',String(mode));holders();
+}
+document.querySelector('#viewHolders').onclick=()=>{location.hash='holders'};
+document.querySelector('#viewMiners').onclick=()=>{location.hash='miners'};
 holderSearch.oninput=()=>{holderPage=0;holders()};
 document.querySelector('#prevPage').onclick=()=>{holderPage--;holders()};
 document.querySelector('#nextPage').onclick=()=>{holderPage++;holders()};
@@ -65,7 +69,8 @@ async function lookupAddress(){
   const response=await fetch('/api/balance/'+address.toLowerCase(),{cache:'no-store'});
   if(!response.ok)throw Error();
   const data=await response.json();
-  if(version===lookupVersion)result.textContent=BigInt(data.balance).toLocaleString('en-US')+' TIDE · Block '+number(data.block);
+  const miners=publicState?.claimSenders||[],rank=miners.findIndex(([a])=>a===address.toLowerCase());
+  if(version===lookupVersion)result.textContent=(rank>=0?'Mining rank #'+(rank+1)+' · '+number(miners[rank][1])+' claims · ':'')+BigInt(data.balance).toLocaleString('en-US')+' TIDE · Block '+number(data.block);
  }catch{if(version===lookupVersion)result.textContent='Balance lookup unavailable. Try again.'}
 }
 holderSearch.addEventListener('input',lookupAddress);

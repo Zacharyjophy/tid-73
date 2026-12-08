@@ -3,9 +3,11 @@ const $=s=>document.querySelector(s),note=s=>$('#notice').textContent=s;
 const abi=['function balanceOf(address) view returns(uint256)','function credit(address) view returns(uint256)','function withdraw()','function transfer(address,uint256) returns(bool)','function postGroups(uint128,uint128,uint8)','function cancelSale(uint256)','function sweep(uint256[]) payable'];
 let state,account,contract,busy=false;
 function route(){
- const page=(publicSite?['market','docs','holders','launchpad']:['market','docs']).includes(location.hash.slice(1))?location.hash.slice(1):'home';
+ const rankings=publicSite && location.hash==='#miners';
+ const page=rankings?'holders':(publicSite?['market','docs','holders','launchpad']:['market','docs']).includes(location.hash.slice(1))?location.hash.slice(1):'home';
+ if(publicSite && page==='holders')setLedgerMode(rankings);
  document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==page);
- document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);
+ document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+page||(page==='holders'&&a.hash==='#miners'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);
 }
 onhashchange=route;route();
 const field=$('#field'),ctx=field.getContext('2d');field.width=1280;field.height=800;
