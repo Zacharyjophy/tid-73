@@ -9,8 +9,9 @@ import {recoverSaved,recoverOnChain} from './recovery.mjs';
 const REGISTRY = '0x2aBa65ce5616d979E336C2b910617c4c74692db9';
 const args=process.argv.slice(2);
 let symbol=process.env.TID_SYMBOL || 'TIDE';
+const standardMining=args.includes('--standard-asset');
 const paidMining=args.includes('--paid-asset');
-const selector=args.indexOf(paidMining?'--paid-asset':'--asset');
+const selector=args.indexOf(standardMining?'--standard-asset':paidMining?'--paid-asset':'--asset');
 if(selector>=0){
     if(!['status','mine','recover','redeem'].includes(args[0]) || selector!==args.length-2 || !/^(?:[A-Z]{3,8}|[0-9]{2,8})$/.test(args[selector+1])) throw Error('Use --asset followed by a registered ticker.');
     symbol=args[selector+1];
@@ -82,7 +83,7 @@ async function run() {
     const provider = new E.JsonRpcProvider(process.env.TID_RPC_URL || 'https://ethereum-rpc.publicnode.com');
     try {
         if ((await provider.getNetwork()).chainId !== 1n) throw Error('Ethereum mainnet required.');
-        const registry = new E.Contract(paidMining?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':/^[0-9]+$/.test(symbol)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':REGISTRY, factory.abi, provider);
+        const registry = new E.Contract(standardMining?'0x1a48ffCc86680f535B8062B01BaE149B94444fd2':paidMining?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':/^[0-9]+$/.test(symbol)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':REGISTRY, factory.abi, provider);
         const registered=await registry.asset(symbol);
         if(registered===E.ZeroAddress || (symbol==='TIDE' && registered!==tokenAddress)) throw Error('Unknown official asset.');
         tokenAddress=registered;
@@ -162,8 +163,8 @@ async function run() {
         // then use estimateGas for the actual transaction once the nonces are known.
         const fee=(await provider.getFeeData()).maxFeePerGas;
         const openingGas=needsOpen ? (await c.open.estimateGas(tide))*12n/10n : 0n;
-        const count=paidMining?await new E.Contract(tokenAddress,['function claims() view returns(uint32)'],provider).claims():0n;
-        const claimGas=(count+1n)%128n===0n?8000000n:150000n;
+        const count=paidMining||standardMining?await new E.Contract(tokenAddress,['function claims() view returns(uint32)'],provider).claims():0n;
+        const claimGas=(standardMining?count===9343n:(count+1n)%128n===0n)?8000000n:150000n;
         const reserve=price+(claimGas+1150000n+openingGas)*fee;
         const balance=await provider.getBalance(wallet.address,'pending');
         console.log('Estimated ETH budget for claim, automatic redemption and any tide opening:',E.formatEther(reserve));

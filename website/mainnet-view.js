@@ -88,12 +88,13 @@ const planner=document.querySelector('#assetPlan');
 function updateLaunchMode(){
  const mode=planner.elements.mode.value,live=mode!=='draft',paid=mode.startsWith('batch');
  const price=planner.elements.price;
- if(paid&&!price.readOnly){price.dataset.previous=price.value;price.value='0.00073'}
- if(!paid&&price.readOnly)price.value=price.dataset.previous||'0';
- price.readOnly=paid;
+ if(!price.readOnly)price.dataset.previous=price.value;
+ price.value=paid?'0.00073':live?'0':price.dataset.previous||'0';
+ price.readOnly=live;
+ document.querySelector('#launchPayment').textContent=paid?'0.01 ETH':live?'7.3 ETH':'Draft only';
  document.querySelector('#selectedSchedule').textContent=live?'128 lots / '+(mode==='batch5'?5:15)+' min':'Custom draft';
  document.querySelector('#customPlan').hidden=live;document.querySelector('#customPlan').disabled=live;
- document.querySelector('#modeDetails').textContent=paid?'0.00073 ETH per claim · 80% asset liquidity at sellout · 18% TIDE liquidity every 128 claims · 2% shared gas reserve':live?'Choose the claim price for your asset.':'Preview a custom schedule without publishing an asset.';
+ document.querySelector('#modeDetails').textContent=paid?'0.00073 ETH per claim · 80% asset liquidity at sellout · 18% TIDE liquidity every 128 claims · 2% shared gas reserve':live?'Issuer funds 7.3 ETH. Claims cost network gas only. 7.154 ETH goes to permanent asset liquidity at sellout; 0.146 ETH funds the official gas reserve.':'Preview a custom schedule without publishing an asset.';
  document.querySelector('#planResult').textContent='Preview your updated schedule.';
 }
 planner.addEventListener('change',e=>{if(e.target.name==='mode')updateLaunchMode()});
@@ -115,6 +116,8 @@ planner.onsubmit=e=>{
   if(!draft){
    const paid=fields.get('mode').startsWith('batch');
    reviewed={ticker,units,price,paid,interval:Number(minutes)*60};
+   issueButton.textContent=paid?'Issue for 0.01 ETH':'Launch with 7.3 ETH';
+   if(!paid)out.textContent+=' You pay 7.3 ETH plus network gas. 7.154 ETH stays locked until all 9,344 lots are claimed. 0.146 ETH is the official share. LP positions cannot be withdrawn.';
    if(paid)out.textContent+=' Successful claims are nonrefundable. 80% funds the asset pool at sellout, 18% funds TIDE liquidity every 128 claims, and 2% funds the shared gas reserve. LP positions are permanently locked.';
 
    issueButton.hidden=false;
@@ -132,16 +135,16 @@ issueButton.onclick=async()=>{
   if(!contract)throw Error('Connect an Ethereum mainnet wallet to issue.');
   const signer=contract.runner;
   if((await signer.provider.getNetwork()).chainId!==1n)throw Error('Switch to Ethereum mainnet.');
-  const registry=new ethers.Contract(terms.paid?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':/^[0-9]+$/.test(terms.ticker)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':'0x2aBa65ce5616d979E336C2b910617c4c74692db9',[
+  const registry=new ethers.Contract(terms.paid?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':'0x1a48ffCc86680f535B8062B01BaE149B94444fd2',[
    'function asset(string) view returns(address)','function launchFee() view returns(uint256)',
    'function issue(string,uint64,uint16) payable returns(address)','function treasury() view returns(address)','function issuePaid(string,uint64,uint128) payable returns(address)',
    'event Issued(string ticker,address indexed token,address indexed issuer,uint64 unitsPerLot)'
   ],signer);
   const [fee,fund,existing]=await Promise.all([registry.launchFee(),registry.treasury(),registry.asset(terms.ticker)]);
-  if(fee!==ethers.parseEther('0.01')||fund.toLowerCase()!=='0x4f0495c1424798f4697c332a766a2ae91659498a')throw Error('Launch terms could not be verified.');
+  if(fee!==ethers.parseEther(terms.paid?'0.01':'7.3')||fund.toLowerCase()!=='0x4f0495c1424798f4697c332a766a2ae91659498a')throw Error('Launch terms could not be verified.');
   if(existing!==ethers.ZeroAddress)throw Error('This ticker is already registered.');
-  const method=terms.paid?registry.issue:registry.issuePaid;
-  const args=[terms.ticker,terms.units,terms.paid?terms.interval:terms.price,{value:fee}];
+  const method=registry.issue;
+  const args=[terms.ticker,terms.units,terms.interval,{value:fee}];
   await method.estimateGas(...args);
   if(reviewed!==terms)throw Error('Review the updated terms.');
   issueStatus.textContent='Confirm issuance in your wallet.';
@@ -256,7 +259,7 @@ function assetCard(address,asset){
  slots.className='miniMining miniSlots';
  slots.innerHTML='<div class="miniHead"><span>Slots open</span><strong>—</strong></div><div class="miniRail" aria-hidden="true"><i></i></div><small class="unlockClock"></small>';
  card.append(slots,progress);
- const command='npm run mainnet -- mine '+(asset.paidMining?'--paid-asset ':'--asset ')+asset.symbol;
+ const command='npm run mainnet -- mine '+(asset.standardMining?'--standard-asset ':asset.paidMining?'--paid-asset ':'--asset ')+asset.symbol;
  const code=document.createElement('code');code.textContent=command;card.append(code);
  const actions=document.createElement('div');actions.className='assetCopyActions';
  for(const [label,kind,value] of [['Copy contract','Contract address',address],['Copy mining command','Mining command',command]]){

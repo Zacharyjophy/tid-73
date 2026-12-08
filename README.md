@@ -24,11 +24,17 @@ The [original registry](https://etherscan.io/address/0xf8299a9F51F2BfC2BA18a171f
 
 ## Launch an asset
 
-Open [Launchpad](https://tid73.xyz/#launchpad) and review the ticker, reward per lot and ETH claim price. Choose the current registry schedule to issue on Ethereum mainnet. The issuing wallet pays 0.01 ETH plus network gas. The contract deploys the asset and sends the issuance fee to the protocol treasury in one transaction. Custom schedules are available for planning only. Once the confirmed issuance has been indexed, the asset appears in Market.
+Open [Launchpad](https://tid73.xyz/#launchpad) and review the ticker, reward per lot and ETH claim price. Choose the current registry schedule to issue on Ethereum mainnet. The issuing wallet pays the displayed launch amount plus network gas. The selected registry enforces the launch payment and deploys the asset in the same transaction. Custom schedules are available for planning only. Once the confirmed issuance has been indexed, the asset appears in Market.
 
 Numeric tickers use 2–8 digits. To mine 73, run `npm run mainnet -- mine --asset 73` after completing miner setup. Each lot redeems for 1,000 units.
 
 The CLI uses TIDE by default. Use **Copy mining command** in the Launchpad directory for the selected ticker. For example, `npm run mainnet -- mine --asset TIDE` selects TIDE on Windows, macOS and Linux. The `TID_SYMBOL` environment variable is also supported. For a paid claim, set `TID_MAX_CLAIM_ETH` to the maximum ETH claim price you accept. Network gas is additional. Run `npm run mainnet -- status` to check the contract and price.
+
+### Standard mining with issuer-funded liquidity
+
+The [standard registry](https://etherscan.io/address/0x1a48ffCc86680f535B8062B01BaE149B94444fd2) accepts exactly 7.3 ETH at issuance. The asset contract holds 7.154 ETH for its own WETH liquidity position. The remaining 0.146 ETH enters the standard registry's official reserve, shared across standard launches. Claims have zero mint price. The standard schedule opens 128 lots per 15 minutes. Use `npm run mainnet -- mine --standard-asset TICKER`.
+
+The 9,344th successful claim adds the earmarked liquidity through the existing permanent position locker in the same transaction. An unsuccessful settlement leaves the final slot available for retry. Until sellout the 7.154 ETH stays locked, including if mining stops. The submitter fronts gas; the standard reserve reimburses measured pool-call gas at at most base fee plus 1 gwei. The treasury can withdraw only its official reserve. Neither the issuer nor treasury can withdraw the LP or redirect the asset's earmarked liquidity. No additional 0.01 ETH issuance fee applies to standard launches.
 
 ### Paid mining with locked liquidity
 
