@@ -3,20 +3,20 @@ pragma solidity 0.8.30;
 
 import {IExecutionEvidence} from "./Syndrel.sol";
 
-interface IAutomataDcapV2 {
-    function verifyAndAttestOnChainV2(bytes calldata quote)
-        external payable returns (bool, bytes memory, bytes memory);
+interface IAutomataDcap {
+    function verifyAndAttestOnChain(bytes calldata quote)
+        external payable returns (bool, bytes memory);
 }
 
 /// Accepts per-job receipts from ONE pinned TDX configuration. The measured
 /// guest must enforce GPU execution and control access to TDX REPORTDATA.
 contract AutomataTdxGate is IExecutionEvidence {
-    IAutomataDcapV2 public immutable dcap;
+    IAutomataDcap public immutable dcap;
     bytes32 public immutable measuredConfiguration;
     mapping(bytes32 receipt => uint64 expiry) public validUntil;
     event Registered(address indexed asset, bytes32 indexed leaf, uint64 expiry);
 
-    constructor(IAutomataDcapV2 verifier, bytes32 configuration) {
+    constructor(IAutomataDcap verifier, bytes32 configuration) {
         require(address(verifier).code.length > 0 && configuration != 0);
         dcap = verifier;
         measuredConfiguration = configuration;
@@ -30,9 +30,9 @@ contract AutomataTdxGate is IExecutionEvidence {
         require(asset.code.length > 0 && expiry > block.timestamp && expiry <= block.timestamp + 15 minutes);
         bytes32 receipt = receiptFor(asset, leaf, expiry);
         require(validUntil[receipt] == 0);
-        (bool verified, bytes memory journal, bytes memory body) =
-            dcap.verifyAndAttestOnChainV2{value: msg.value}(quote);
-        require(verified && matchesPolicy(journal, body, receipt), "TDX policy");
+        (bool verified, bytes memory output) =
+            dcap.verifyAndAttestOnChain{value: msg.value}(quote);
+        require(verified && matchesPolicy(output, receipt), "TDX policy");
         validUntil[receipt] = expiry;
         emit Registered(asset, leaf, expiry);
     }
@@ -43,23 +43,26 @@ contract AutomataTdxGate is IExecutionEvidence {
         return expiry > block.timestamp && validUntil[receiptFor(msg.sender, leaf, expiry)] == expiry;
     }
 
-    function matchesPolicy(bytes memory journal, bytes memory body, bytes32 receipt) private view returns (bool) {
-        // Automata OutputV2Codec 2.1: V4 quote, TD10 body, TCB OK and no advisory IDs.
-        if (journal.length != 317 || body.length != 584) return false;
-        bytes10 header;
-        bytes32 bodyHash;
+    function matchesPolicy(bytes memory output, bytes32 receipt) private view returns (bool) {
+        // Legacy serializeOutput: version(2), body type(2), status(1), FMSPC(6),
+        // TD10 body(584), optional advisories. Require OK and no advisories.
+        if (output.length != 595) return false;
+        bytes5 header;
+        bytes8 attributes;
         bytes32 configuration;
         bytes32 report;
         bytes32 padding;
         assembly ("memory-safe") {
-            header := mload(add(journal, 32))
-            bodyHash := mload(add(journal, 317))
-            // All 520 bytes preceding REPORTDATA, including attributes, MRTD and RTMRs.
-            configuration := keccak256(add(body, 32), 520)
-            report := mload(add(body, 552))
-            padding := mload(add(body, 584))
+            header := mload(add(output, 32))
+            let body := add(output, 43)
+            attributes := mload(add(body, 120))
+            configuration := keccak256(body, 520)
+            report := mload(add(body, 520))
+            padding := mload(add(body, 552))
         }
-        return header == hex"00020001060004000200" && bodyHash == keccak256(body)
+        // Match Automata's TD10 production attribute checks (little-endian bytes).
+        return header == hex"0004000200"
+            && (attributes & hex"ffffff3fffffff7f") == hex"0000001000000000"
             && configuration == measuredConfiguration && report == receipt && padding == 0;
     }
 }
