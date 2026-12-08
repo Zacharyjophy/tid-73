@@ -151,3 +151,5 @@ section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
 
 .marketCounts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 6px;padding:9px 0;border-block:1px solid #343b37}
 .marketCounts>span{display:grid;gap:3px}.marketCounts b{font-variant-numeric:tabular-nums}.marketCounts>span:first-child b{color:#afe4bc}
+
+.tradeTools .sellAsset{display:grid;gap:4px;justify-items:start;min-width:min(16rem,100%)}.sellAsset label{margin:0}.sellAsset select{width:100%;padding:8px;background:#141817;color:#eef3ef;border:1px solid #505a53;border-radius:5px}.sellAsset span{font-size:.82rem;color:#aedab9}.tradeDesk .sellSizing{grid-row:3;grid-column:1/-1}.tradeDesk #postSum{grid-row:4}.tradeTools{flex-wrap:wrap;gap:10px}

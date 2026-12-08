@@ -100,7 +100,7 @@
   if(!snapshot)return;
   const asset=snapshot.assets[selected];
   if(!asset)return;
-  el('tradeSymbol').textContent=asset.symbol;
+  renderPicker();
   const locked=lockSet(),list=listingBook().sort(sortPrice);
   el('assetCards').replaceChildren();
   const ranked=Object.entries(snapshot.assets).sort(([a,x],[b,y])=>{
@@ -120,7 +120,7 @@
    }
    button.append(node('small','Rank #'+(index+1)),node('strong',data.symbol),counts,node('small','Lowest ask per token'),node('b',floor?unitPrice(floor)+' ETH':'—'),
     node('small','Lifetime volume'),node('b',eth(data.volumeWei)+' ETH'));
-   button.onclick=()=>{if(selected!==address)el('sweepN').value='1';selected=address;limit=24;walletSeen='';status('');render();balances()};el('assetCards').append(button);
+   button.onclick=()=>chooseToken(address);el('assetCards').append(button);
   }
   el('bookTitle').textContent=asset.symbol+' listings';
   const grid=el('orders');grid.replaceChildren();
@@ -141,6 +141,37 @@
   el('moreOrders').hidden=list.length<=limit;updateSweep();
   renderFills(asset);
  }
+ let holdings=new Map(),ownerKey='',pickerChosen=false,formKey='';
+ function chooseToken(address){
+  if(working||!snapshot?.assets[address])return;
+  pickerChosen=true;
+  if(selected!==address){selected=address;limit=24;el('sweepN').value='1';walletSeen='';status('')}
+  render();balances();
+ }
+ el('sellToken').onchange=e=>chooseToken(e.target.value);
+ function renderPicker(){
+  const owner=account||authorizedAddress||'';
+  if(ownerKey!==owner){ownerKey=owner;holdings.clear();pickerChosen=false}
+  const assets=Object.entries(snapshot.assets),picker=el('sellToken');
+  const options=assets.sort(([a],[b])=>Number((holdings.get(b)||0n)>0n)-Number((holdings.get(a)||0n)>0n)).map(([a,v])=>{
+   const n=holdings.get(a);
+   return new Option(v.symbol+(n===undefined?'':' · '+fmt(n)),a);
+  });
+  picker.replaceChildren(...options);picker.value=selected;picker.disabled=working;
+  const n=holdings.get(selected),post=el('post'),key=owner+'/'+selected;
+  if(key!==formKey){
+   formKey=key;post.elements.groups.value='1';post.elements.price.value='';
+   post.elements.qty.value=snapshot.assets[selected].unitsPerLot||'1';
+   el('send').reset();post.oninput?.();
+  }
+  el('sellAvailable').textContent=!owner?'Connect a wallet to see available tokens.':n===undefined?'Balance unavailable':fmt(n)+' '+symbol()+' available to sell';
+  const lot=Number(post.elements.qty.value);
+  el('sellMax').disabled=working||!Number.isSafeInteger(lot)||lot<1||n===undefined||BigInt(lot)>n;
+ }
+ el('sellMax').onclick=()=>{
+  const post=el('post'),qty=BigInt(post.elements.qty.value),n=holdings.get(selected);
+  if(qty>0n&&n>=qty){const groups=n/qty;post.elements.groups.value=String(groups>100n?100n:groups);post.oninput()}
+ };
  let balanceVersion=0,readOnlyProvider;
  async function balances(){
   const version=++balanceVersion,addr=account||authorizedAddress,token=selected,c=contract;
@@ -159,8 +190,18 @@
     readOnlyProvider??=new ethers.JsonRpcProvider('https://ethereum-rpc.publicnode.com',1,{staticNetwork:true});
     reader=new ethers.Contract(token,abi,readOnlyProvider);
    }else{display('Loading…','Loading…');return}
-   const [b,v,gasBalance]=await Promise.allSettled([reader.balanceOf(addr),reader.credit(addr),reader.runner.provider.getBalance(addr)]);
+   const others=Object.keys(snapshot.assets).filter(address=>address!==token);
+   const [b,v,gasBalance,...rest]=await Promise.allSettled([reader.balanceOf(addr),reader.credit(addr),reader.runner.provider.getBalance(addr),...others.map(address=>new ethers.Contract(address,abi,reader.runner.provider).balanceOf(addr))]);
    if(version!==balanceVersion||c!==contract||token!==selected)return;
+   if(addr!==(account||authorizedAddress))return;
+   holdings=new Map();
+   [token,...others].forEach((address,i)=>{const entry=[b,...rest][i];if(entry.status==='fulfilled')holdings.set(address,entry.value)});
+   if(!pickerChosen&&b.status==='fulfilled'){
+    const first=others.find(address=>holdings.get(address)>0n);
+    pickerChosen=true;
+    if(b.value===0n&&first&&!working){chooseToken(first);return}
+   }
+   renderPicker();
    display(b.status==='fulfilled'?fmt(b.value)+' '+symbol():'Unavailable',
     v.status==='fulfilled'?eth(v.value)+' ETH':'Unavailable');
    withdraw.disabled=!wrongNetwork && (!c||v.status!=='fulfilled'||v.value===0n);
@@ -296,6 +337,8 @@
  function quote(){
   const f=new FormData(el('post')),g=BigInt(f.get('groups')),n=BigInt(f.get('qty')),v=ethers.parseEther(f.get('price'));
   if(g<1n||g>100n||n<1n||v<1n||n>=2n**128n||v>=2n**128n)throw Error('Check group quantity and price.');
+  const available=holdings.get(selected);
+  if(available!==undefined&&g*n>available)throw Error('Listing exceeds your available '+symbol()+' balance.');
   return {g,n,v};
  }
  function orderAction(rows,cancel=false){
@@ -317,7 +360,7 @@
   if(!rows.length){status('No eligible groups available.');return}
   orderAction(rows);
  };
- el('post').oninput=()=>{try{const q=quote();el('postSum').textContent=q.g+' groups · '+fmt(q.g*q.n)+' '+symbol()+' · seller receives '+eth(q.g*(q.v-q.v/50n))+' ETH'}catch{el('postSum').textContent='Enter a quantity and price for each group.'}};
+ el('post').oninput=()=>{if(snapshot?.assets[selected])renderPicker();try{const q=quote();el('postSum').textContent=q.g+' groups · '+fmt(q.g*q.n)+' '+symbol()+' · seller receives '+eth(q.g*(q.v-q.v/50n))+' ETH'}catch(e){el('postSum').textContent=e.message.startsWith('Listing exceeds')?e.message:'Set a price per group to see your proceeds.'}};
  el('post').onsubmit=e=>{e.preventDefault();transact(a=>{const {g,n,v}=quote();return {summary:'List '+g+' groups of '+fmt(n)+' '+symbol()+' at '+eth(v)+' ETH each. Net per sale: '+eth(v-v/50n)+' ETH.',method:a.postGroups,args:[n,v,g]}})};
  el('send').onsubmit=e=>{e.preventDefault();transact(a=>{const f=new FormData(e.target),to=ethers.getAddress(f.get('to')),qty=BigInt(f.get('qty'));if(qty<=0n||to===ethers.ZeroAddress)throw Error('Invalid recipient or amount.');return {summary:'Send '+fmt(qty)+' '+symbol()+' to '+to,method:a.transfer,args:[to,qty]}})};
  el('withdraw').onclick=async()=>{
