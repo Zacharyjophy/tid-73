@@ -99,7 +99,7 @@ function updateLaunchMode(){
  document.querySelector('#launchPayment').textContent=paid?'0.01 ETH':live?'7.3 ETH':'Draft only';
  document.querySelector('#selectedSchedule').textContent=live?'128 lots / '+(mode==='batch5'?5:15)+' min':'Custom draft';
  document.querySelector('#customPlan').hidden=live;document.querySelector('#customPlan').disabled=live;
- document.querySelector('#modeDetails').textContent=paid?'0.00073 ETH per claim · 80% asset liquidity at sellout · 18% TIDE liquidity every 128 claims · 2% shared gas reserve':live?'Issuer funds 7.3 ETH. Claims cost network gas only. 7.154 ETH goes to permanent asset liquidity at sellout; 0.146 ETH funds the official gas reserve.':'Preview a custom schedule without publishing an asset.';
+ document.querySelector('#modeDetails').textContent=paid?'0.00073 ETH per claim · 80% asset liquidity at sellout · 18% TIDE liquidity every 128 claims · 2% shared gas reserve':live?'Issuer funds 7.3 ETH. Claims cost network gas only. 1.314 ETH (18%) adds TIDE liquidity at issuance. 5.84 ETH (80%) funds asset liquidity at sellout. 0.146 ETH (2%) funds the gas reserve.':'Preview a custom schedule without publishing an asset.';
  document.querySelector('#planResult').textContent='Preview your updated schedule.';
 }
 planner.addEventListener('change',e=>{if(e.target.name==='mode')updateLaunchMode()});
@@ -122,7 +122,7 @@ planner.onsubmit=e=>{
    const paid=fields.get('mode').startsWith('batch');
    reviewed={ticker,units,price,paid,interval:Number(minutes)*60};
    issueButton.textContent=paid?'Issue for 0.01 ETH':'Launch with 7.3 ETH';
-   if(!paid)out.textContent+=' You pay 7.3 ETH plus network gas. 7.154 ETH stays locked until all 9,344 lots are claimed. 0.146 ETH is the official share. LP positions cannot be withdrawn.';
+   if(!paid)out.textContent+=' You pay 7.3 ETH plus network gas. 1.314 ETH adds permanent TIDE liquidity at issuance. 5.84 ETH stays locked until all 9,344 lots are claimed. 0.146 ETH is the official share. LP positions cannot be withdrawn.';
    if(paid)out.textContent+=' Successful claims are nonrefundable. 80% funds the asset pool at sellout, 18% funds TIDE liquidity every 128 claims, and 2% funds the shared gas reserve. The issuer and protocol team cannot remove liquidity or transfer LP positions. The treasury can withdraw the unused gas reserve.';
 
    issueButton.hidden=false;
@@ -140,11 +140,15 @@ issueButton.onclick=async()=>{
   if(!contract)throw Error('Connect an Ethereum mainnet wallet to issue.');
   const signer=contract.runner;
   if((await signer.provider.getNetwork()).chainId!==1n)throw Error('Switch to Ethereum mainnet.');
-  const registry=new ethers.Contract(terms.paid?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':'0x1a48ffCc86680f535B8062B01BaE149B94444fd2',[
-   'function asset(string) view returns(address)','function launchFee() view returns(uint256)',
+  const registry=new ethers.Contract(terms.paid?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':'0xdd46B5667547c275Fd509Da89C0A27125BD58f32',[
+   'function tideLiquidityETH() view returns(uint256)','function liquidityETH() view returns(uint256)','function asset(string) view returns(address)','function launchFee() view returns(uint256)',
    'function issue(string,uint64,uint16) payable returns(address)','function treasury() view returns(address)','function issuePaid(string,uint64,uint128) payable returns(address)',
    'event Issued(string ticker,address indexed token,address indexed issuer,uint64 unitsPerLot)'
   ],signer);
+  if(!terms.paid){
+   const split=await Promise.all([registry.tideLiquidityETH(),registry.liquidityETH()]).catch(()=>[]);
+   if(split[0]!==ethers.parseEther('1.314')||split[1]!==ethers.parseEther('5.84'))throw Error('The 80/18/2 standard registry is not active yet.');
+  }
   const [fee,fund,existing]=await Promise.all([registry.launchFee(),registry.treasury(),registry.asset(terms.ticker)]);
   if(fee!==ethers.parseEther(terms.paid?'0.01':'7.3')||fund.toLowerCase()!=='0x4f0495c1424798f4697c332a766a2ae91659498a')throw Error('Launch terms could not be verified.');
   if(existing!==ethers.ZeroAddress)throw Error('This ticker is already registered.');

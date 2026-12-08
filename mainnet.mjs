@@ -83,8 +83,12 @@ async function run() {
     const provider = new E.JsonRpcProvider(process.env.TID_RPC_URL || 'https://ethereum-rpc.publicnode.com');
     try {
         if ((await provider.getNetwork()).chainId !== 1n) throw Error('Ethereum mainnet required.');
-        const registry = new E.Contract(standardMining?'0x1a48ffCc86680f535B8062B01BaE149B94444fd2':paidMining?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':/^[0-9]+$/.test(symbol)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':REGISTRY, factory.abi, provider);
-        const registered=await registry.asset(symbol);
+        const registry = new E.Contract(standardMining?'0xdd46B5667547c275Fd509Da89C0A27125BD58f32':paidMining?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':/^[0-9]+$/.test(symbol)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':REGISTRY, factory.abi, provider);
+        let registered=await registry.asset(symbol);
+        if(standardMining && registered===E.ZeroAddress){
+            const legacy=new E.Contract('0x1a48ffCc86680f535B8062B01BaE149B94444fd2',factory.abi,provider);
+            registered=await legacy.asset(symbol);
+        }
         if(registered===E.ZeroAddress || (symbol==='TIDE' && registered!==tokenAddress)) throw Error('Unknown official asset.');
         tokenAddress=registered;
         const asset = new E.Contract(tokenAddress, artifact.abi, provider);

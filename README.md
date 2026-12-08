@@ -32,9 +32,9 @@ The CLI uses TIDE by default. Use **Copy mining command** in the Launchpad direc
 
 ### Standard mining with issuer-funded liquidity
 
-The [standard registry](https://etherscan.io/address/0x1a48ffCc86680f535B8062B01BaE149B94444fd2) accepts exactly 7.3 ETH at issuance. The asset contract holds 7.154 ETH for its own WETH liquidity position. The remaining 0.146 ETH enters the standard registry's official reserve, shared across standard launches. Claims have zero mint price. The standard schedule opens 128 lots per 15 minutes. Use `npm run mainnet -- mine --standard-asset TICKER`.
+The [standard registry](https://etherscan.io/address/0xdd46B5667547c275Fd509Da89C0A27125BD58f32) accepts exactly 7.3 ETH at issuance. At issuance, 1.314 ETH (18%) adds permanent TIDE/WETH liquidity in the same transaction. The asset contract holds 5.84 ETH (80%) for its own WETH liquidity position. The remaining 0.146 ETH enters the standard registry's official reserve, shared across standard launches. Claims have zero mint price. The standard schedule opens 128 lots per 15 minutes. Use `npm run mainnet -- mine --standard-asset TICKER`.
 
-The 9,344th successful claim adds the earmarked liquidity through the existing permanent position locker in the same transaction. An unsuccessful settlement leaves the final slot available for retry. Until sellout the 7.154 ETH stays locked, including if mining stops. The submitter fronts gas; the standard reserve reimburses measured pool-call gas at at most base fee plus 1 gwei. The treasury can withdraw only its official reserve. Neither the issuer nor treasury can withdraw the LP or redirect the asset's earmarked liquidity. No additional 0.01 ETH issuance fee applies to standard launches.
+The 9,344th successful claim adds the earmarked liquidity through the existing permanent position locker in the same transaction. An unsuccessful settlement leaves the final slot available for retry. Until sellout the 5.84 ETH stays locked, including if mining stops. The submitter fronts gas; the standard reserve reimburses measured pool-call gas at at most base fee plus 1 gwei. The treasury can withdraw only its official reserve. Neither the issuer nor treasury can withdraw the LP or redirect the asset's earmarked liquidity. No additional 0.01 ETH issuance fee applies to standard launches.
 
 ### Paid mining with locked liquidity
 

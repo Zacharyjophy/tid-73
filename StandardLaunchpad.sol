@@ -13,9 +13,11 @@ interface IExistingAssets {
     function asset(string calldata ticker) external view returns(address);
 }
 
+uint256 constant STANDARD_ASSET_LIQUIDITY = 5.84 ether;
+
 contract StandardMiningAsset is TIDAsset {
     IStandardLiquidity public constant pool = IStandardLiquidity(0x3C1B955d422293B825602e9C87f85BA9e3c281a5);
-    uint256 public constant liquidityETH = 7.154 ether;
+    uint256 public constant liquidityETH = STANDARD_ASSET_LIQUIDITY;
     IStandardGas public immutable registry;
     uint32 public claims;
     event LiquiditySubmitted(uint256 amount,uint256 gasRebate);
@@ -41,7 +43,10 @@ contract StandardMiningAsset is TIDAsset {
 contract StandardLaunchpad {
     address payable public constant treasury=payable(0x4f0495c1424798f4697c332A766A2Ae91659498a);
     uint256 public constant launchFee=7.3 ether;
-    uint256 public constant liquidityETH=7.154 ether;
+    uint256 public constant liquidityETH=STANDARD_ASSET_LIQUIDITY;
+    uint256 public constant tideLiquidityETH = 1.314 ether;
+    IStandardLiquidity public constant locker = IStandardLiquidity(0x3C1B955d422293B825602e9C87f85BA9e3c281a5);
+    address public constant tide = 0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f;
     mapping(string=>address) public asset;
     mapping(address=>bool) public registered;
     mapping(address=>uint256) public rebateCredit;
@@ -58,10 +63,12 @@ contract StandardLaunchpad {
         for(uint256 i;i<name.length;++i)require(numeric?(name[i]>=0x30 && name[i]<=0x39):(name[i]>=0x41 && name[i]<=0x5a));
         address old=numeric?0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E:0x2aBa65ce5616d979E336C2b910617c4c74692db9;
         require(IExistingAssets(old).asset(ticker)==address(0) && IExistingAssets(0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD).asset(ticker)==address(0));
+        require(IExistingAssets(0x1a48ffCc86680f535B8062B01BaE149B94444fd2).asset(ticker)==address(0));
         token=address(new StandardMiningAsset{value:liquidityETH}(ticker,reward,msg.sender,treasury));
         asset[ticker]=token;
         registered[token]=true;
-        officialReserve+=launchFee-liquidityETH;
+        officialReserve += launchFee - liquidityETH - tideLiquidityETH;
+        locker.addBid{value: tideLiquidityETH}(tide, 1000);
         emit Issued(ticker,token,msg.sender,reward);
     }
 
