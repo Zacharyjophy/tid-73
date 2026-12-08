@@ -13,3 +13,14 @@ Anyone can register an unused three-to-eight-letter uppercase ticker. The issuer
 
 Reference: https://www.rfc-editor.org/rfc/rfc8554.html
 Both lot purchases and redeemed-token sales charge each party 2% of the posted ETH price. Let f = floor(priceWei / 50). The buyer sends priceWei + f, the seller receives priceWei - f, and the treasury receives 2 × f. Sweeps apply this rule per order. The registry sets the treasury at deployment.
+
+## Automata TDX receipt adapter (pre-release)
+
+[AutomataTdxGate.sol](AutomataTdxGate.sol) targets the V2 raw-quote ABI and OutputV2Codec 2.1 at [Automata revision 5962363](https://github.com/automata-network/automata-dcap-attestation/tree/5962363a6cce70fa6da70bb412e0a9ababe97d95). This component authenticates TDX receipts. GPU execution depends on a measured guest that owns the report interface, verifies its confidential GPU connection and runs the approved kernel itself.
+
+1. Deploy the adapter with the verified Automata endpoint and the Keccak-256 digest of the approved TD10 body prefix (all 520 bytes before REPORTDATA). Obtain the digest from a reproducibly measured, reviewed configuration. Pass the adapter as the registry gate.
+2. The measured miner must derive the final work leaf itself. It calls receiptFor(asset, leaf, expiry) or reproduces the digest locally, and places that digest followed by 32 zero bytes in REPORTDATA. It must never accept externally supplied results or arbitrary report data for signing.
+3. Register the raw V4 TDX quote using register(asset, leaf, expiry, quote), supplying any Automata verification fee separately from the mint. The gate requires TCB OK, a matching configuration and a deadline within 15 minutes. Registration can be relayed.
+4. Submit the claim before expiry with evidence equal to abi.encode(uint64(expiry)). The asset checks the same final work leaf and the gate scopes the registered receipt to that asset. The local OpenCL miner alone cannot issue a TDX receipt.
+
+Integration status: adapter policy exercised with synthetic outputs. A production measured miner, a validated GPU execution path, a verified target-chain endpoint and an end-to-end real quote remain pending. No production configuration digest or Ethereum mainnet address is published.
