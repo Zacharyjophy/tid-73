@@ -3,7 +3,7 @@ import path from 'node:path';
 import {ZeroHash} from 'ethers';
 
 // A proof file is a hint. The current owner and challenge decide what may be sent.
-export async function recoverSaved({dir,unlocked,asset,deriveKey,send,redeem}) {
+export async function recoverSaved({dir,unlocked,asset,deriveKey,send,redeem,claimPrice=0n}) {
     const files=fs.readdirSync(dir).filter(name=>/^(0|[1-9][0-9]*)\.json$/.test(name));
     for(const file of files){
         const slot=Number(file.slice(0,-5));
@@ -26,14 +26,14 @@ export async function recoverSaved({dir,unlocked,asset,deriveKey,send,redeem}) {
         }
         const challenge=await asset.challenge(slot,key.root);
         if(proof.challenge!==challenge.slice(2)){console.warn('Stale proof for slot',slot);continue}
-        try{await asset.claim.staticCall(slot,key.root,proof.nonces)}
+        try{await asset.claim.staticCall(slot,key.root,proof.nonces,{value:claimPrice})}
         catch(error){
             if(error.code!=='CALL_EXCEPTION')throw error;
             console.warn('Saved proof rejected for slot',slot);
             continue;
         }
         console.log('Recovering saved claim for slot',slot);
-        await send(asset.claim,[slot,key.root,proof.nonces]);
+        await send(asset.claim,[slot,key.root,proof.nonces],claimPrice);
         if(await asset.owner(slot)!==key.root)throw Error('Could not confirm recovered claim for slot '+slot);
         await redeem(slot,key);
     }

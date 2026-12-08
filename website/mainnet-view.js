@@ -89,7 +89,12 @@ planner.elements.mode.onchange=()=>{
  planner.querySelector('fieldset').hidden=live;planner.querySelector('fieldset').disabled=live;
  document.querySelector('#planResult').textContent='Preview your updated schedule.';
 };
+const issueButton=document.querySelector('#issueAsset');
+const issueStatus=document.querySelector('#issueStatus');
+let reviewed=null;
+planner.addEventListener('input',()=>{reviewed=null;issueButton.hidden=true;});
 planner.onsubmit=e=>{
+ reviewed=null;issueButton.hidden=true;
  e.preventDefault();
  const fields=new FormData(e.target),out=document.querySelector('#planResult');
  try{
@@ -98,9 +103,49 @@ planner.onsubmit=e=>{
   const draft=fields.get('mode')==='draft',cap=draft?BigInt(fields.get('cap')):9344n,batch=draft?BigInt(fields.get('batch')):128n,minutes=draft?BigInt(fields.get('minutes')):15n;
   if(batch>cap){out.textContent='Lots per unlock must fit within total lots.';return}
   out.textContent=(draft?'Design only · ':'')+(cap*units).toLocaleString('en-US')+' '+ticker+' maximum · '+units.toLocaleString('en-US')+' per lot · '+ethers.formatEther(price)+' ETH per claim · final unlock '+(((cap-1n)/batch)*minutes).toLocaleString('en-US')+' minutes after launch.';
+  if(!draft){
+   reviewed={ticker,units,price};
+   out.textContent+=' Issuance fee: 0.01 ETH to 0x4f0495c1424798f4697c332A766A2Ae91659498a, plus network gas.';
+   issueButton.hidden=false;
+  }
  }catch(e){out.textContent='Check the lot reward and ETH price.'}
 };
 
+issueButton.onclick=async()=>{
+ const terms=reviewed;
+ if(!terms||issueButton.disabled)return;
+ issueButton.disabled=true;
+ let submitted;
+ try{
+  if(!contract)await connect(true);
+  if(!contract)throw Error('Connect an Ethereum mainnet wallet to issue.');
+  const signer=contract.runner;
+  if((await signer.provider.getNetwork()).chainId!==1n)throw Error('Switch to Ethereum mainnet.');
+  const registry=new ethers.Contract('0x2aBa65ce5616d979E336C2b910617c4c74692db9',[
+   'function asset(string) view returns(address)','function launchFee() view returns(uint256)',
+   'function treasury() view returns(address)','function issuePaid(string,uint64,uint128) payable returns(address)',
+   'event Issued(string ticker,address indexed token,address indexed issuer,uint64 unitsPerLot)'
+  ],signer);
+  const [fee,fund,existing]=await Promise.all([registry.launchFee(),registry.treasury(),registry.asset(terms.ticker)]);
+  if(fee!==ethers.parseEther('0.01')||fund.toLowerCase()!=='0x4f0495c1424798f4697c332a766a2ae91659498a')throw Error('Launch terms could not be verified.');
+  if(existing!==ethers.ZeroAddress)throw Error('This ticker is already registered.');
+  const args=[terms.ticker,terms.units,terms.price,{value:fee}];
+  await registry.issuePaid.estimateGas(...args);
+  if(reviewed!==terms)throw Error('Review the updated terms.');
+  issueStatus.textContent='Confirm issuance in your wallet.';
+  const tx=await registry.issuePaid(...args);
+  submitted=tx.hash;
+  issueStatus.replaceChildren('Submitted · ',explorer('tx',submitted,'View transaction'));
+  const receipt=await tx.wait();
+  const event=receipt.logs.filter(l=>l.address.toLowerCase()===registry.target.toLowerCase()).map(l=>registry.interface.parseLog(l)).find(l=>l?.name==='Issued'&&l.args.ticker===terms.ticker);
+  if(!event)throw Error('Check the issuance receipt.');
+  issueStatus.replaceChildren(terms.ticker+' issued · ',explorer('address',event.args.token,event.args.token));
+  reviewed=null;issueButton.hidden=true;
+ }catch(error){
+  issueStatus.textContent=error.shortMessage||error.message;
+  if(submitted)issueStatus.append(' · ',explorer('tx',submitted,'View transaction'));
+ }finally{issueButton.disabled=false}
+};
 const portfolio=document.querySelector('#portfolio');
 const rows=document.querySelector('#walletRows');
 const more=document.querySelector('#moreTokens');

@@ -1,5 +1,5 @@
 (() => {
- const registry='0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2';
+ const registry='0x2aBa65ce5616d979E336C2b910617c4c74692db9';
  const tide='0xa5e5d8239144c7dff50a5e75c414b9ac79c44b8f';
  const storageKey='tid73:market:1:pending';
  const closedCards=new Map();

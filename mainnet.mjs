@@ -6,8 +6,9 @@ import {execFileSync} from 'node:child_process';
 import * as E from 'ethers';
 import {recoverSaved,recoverOnChain} from './recovery.mjs';
 
-const REGISTRY = '0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2';
-const TIDE = '0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f';
+const REGISTRY = '0x2aBa65ce5616d979E336C2b910617c4c74692db9';
+const symbol = process.env.TID_SYMBOL || 'TIDE';
+let tokenAddress = '0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f';
 const [action = 'status', slotArg] = process.argv.slice(2);
 const python = process.env.SYNDREL_PYTHON || 'python';
 const keystore = process.env.TID_KEYSTORE || path.join(os.homedir(), '.tid73', 'mining-wallet.json');
@@ -28,7 +29,7 @@ function password(confirm = false) {
 // This CLI signs only redemption to the same Ethereum account.
 function lotKey(wallet, slot) {
     const seed = crypto.createHmac('sha256', E.getBytes(wallet.privateKey))
-        .update('TID73/LOT-KEY/1/1/' + TIDE + '/' + slot).digest();
+        .update('TID73/LOT-KEY/1/1/' + tokenAddress + '/' + slot).digest();
     const sk = crypto.createHash('shake256', {outputLength:16384}).update(seed).digest();
     const pub = Array.from({length:512}, (_,i) => crypto.createHash('sha256').update(sk.subarray(i*32,i*32+32)).digest());
     return {sk, pub, root:E.sha256(Buffer.concat(pub))};
@@ -74,28 +75,31 @@ async function run() {
     try {
         if ((await provider.getNetwork()).chainId !== 1n) throw Error('Ethereum mainnet required.');
         const registry = new E.Contract(REGISTRY, factory.abi, provider);
-        if (await registry.asset('TIDE') !== TIDE) throw Error('Official asset mismatch.');
-        const asset = new E.Contract(TIDE, artifact.abi, provider);
+        const registered=await registry.asset(symbol);
+        if(registered===E.ZeroAddress || (symbol==='TIDE' && registered!==tokenAddress)) throw Error('Unknown official asset.');
+        tokenAddress=registered;
+        const asset = new E.Contract(tokenAddress, artifact.abi, provider);
         const [block,start,base,slope,price] = await Promise.all([provider.getBlock('latest'),asset.start(),asset.baseWork(),asset.slope(),asset.mintPrice()]);
-        if (base !== 2n**36n || slope !== 2n**28n || price !== 0n) throw Error('Unexpected mining parameters.');
+        if (base !== 2n**36n || slope !== 2n**28n) throw Error('Unexpected mining parameters.');
         const unlocked = Math.min(9344,128*(1+Math.floor((block.timestamp-Number(start))/900)));
-        console.log('Ethereum mainnet | TIDE', TIDE, '| Unlocked slots:', unlocked);
+        console.log('Ethereum mainnet |', symbol, tokenAddress, '| Claim price (ETH):', E.formatEther(price), '| Unlocked slots:', unlocked);
         if (action === 'status') return;
+        if((action==='mine' || action==='recover') && price>E.parseEther(process.env.TID_MAX_CLAIM_ETH||'0')) throw Error('Set TID_MAX_CLAIM_ETH to authorize this asset claim price.');
         if (!fs.existsSync(keystore)) throw Error('Create a mining wallet first or set TID_KEYSTORE to an Ethereum V3 keystore.');
         if (slotArg !== undefined && (!/^\d+$/.test(slotArg) || Number(slotArg)>=unlocked)) throw Error('Choose an unlocked slot.');
         if (action === 'redeem' && slotArg === undefined) throw Error('Specify the claimed slot.');
         const wallet = (await E.Wallet.fromEncryptedJson(fs.readFileSync(keystore,'utf8'),password())).connect(provider);
         const c = asset.connect(wallet);
-        async function send(method,args) {
+        async function send(method,args,value=0n) {
             const counts=await Promise.all(['latest','pending'].map(tag=>provider.getTransactionCount(wallet.address,tag)));
             if(counts[0]!==counts[1]) throw Error('Wallet has a pending transaction. Retry after confirmation.');
-            const gas = await method.estimateGas(...args);
+            const gas = await method.estimateGas(...args,{value});
             const fees = await provider.getFeeData();
             const limit = gas*12n/10n;
             const cost = limit*fees.maxFeePerGas;
-            if (cost > await provider.getBalance(wallet.address)) throw Error('Insufficient ETH for gas.');
+            if (cost+value > await provider.getBalance(wallet.address)) throw Error('Insufficient ETH for gas.');
             console.log('Maximum transaction fee:', E.formatEther(cost), 'ETH');
-            const tx = await method(...args,{gasLimit:limit,maxFeePerGas:fees.maxFeePerGas,maxPriorityFeePerGas:fees.maxPriorityFeePerGas});
+            const tx = await method(...args,{value,gasLimit:limit,maxFeePerGas:fees.maxFeePerGas,maxPriorityFeePerGas:fees.maxPriorityFeePerGas});
             console.log('Transaction:',tx.hash);
             return await tx.wait();
         }
@@ -104,23 +108,23 @@ async function run() {
             const [sequence,units,quotedMessage]=await Promise.all([
                 c.sequence(slot), c.unitsPerLot(), c.redeemMessage(slot,wallet.address)
             ]);
-            if(sequence!==0n || units!==1000n) throw Error('Unexpected initial lot state.');
+            if(sequence!==0n || units===0n) throw Error('Unexpected initial lot state.');
             const message=E.sha256(E.solidityPacked(
                 ['string','uint256','address','uint32','uint64','bytes32','address','uint64'],
-                ['TID73/REDEEM/1',1,TIDE,slot,sequence,key.root,wallet.address,units]
+                ['TID73/REDEEM/1',1,tokenAddress,slot,sequence,key.root,wallet.address,units]
             ));
             if(message!==quotedMessage) throw Error('Redemption digest mismatch.');
             const receipt=await send(c.redeem,[slot,wallet.address,sign(key,message)]);
-            const minted=receipt.logs.some(log=>log.address.toLowerCase()===TIDE.toLowerCase()
+            const minted=receipt.logs.some(log=>log.address.toLowerCase()===tokenAddress.toLowerCase()
                 && log.fragment?.name==='Transfer' && log.args.from===E.ZeroAddress
                 && log.args.to===wallet.address && log.args.amount===units);
             if(!minted)throw Error('Redemption receipt is missing the expected token mint: '+receipt.hash);
-            console.log('Confirmed: 1,000 TIDE minted to',wallet.address,'in',receipt.hash);
+            console.log('Confirmed:',String(units),symbol,'minted to',wallet.address,'in',receipt.hash);
         }
-        const proofDir=path.join(os.homedir(),'.tid73','work','1',TIDE,wallet.address);
+        const proofDir=path.join(os.homedir(),'.tid73','work','1',tokenAddress,wallet.address);
         fs.mkdirSync(proofDir,{recursive:true,mode:0o700});
         if(action==='mine' || action==='recover'){
-            await recoverSaved({dir:proofDir,unlocked,asset:c,deriveKey:slot=>lotKey(wallet,slot),send,redeem:redeemClaim});
+            await recoverSaved({claimPrice:price,dir:proofDir,unlocked,asset:c,deriveKey:slot=>lotKey(wallet,slot),send,redeem:redeemClaim});
             if(action==='recover'){
                 await recoverOnChain({asset:c,first:26584211,last:block.number,deriveKey:slot=>lotKey(wallet,slot),redeem:redeemClaim});
                 return;
@@ -148,7 +152,7 @@ async function run() {
         // then use estimateGas for the actual transaction once the nonces are known.
         const fee=(await provider.getFeeData()).maxFeePerGas;
         const openingGas=needsOpen ? (await c.open.estimateGas(tide))*12n/10n : 0n;
-        const reserve=(150000n+1150000n+openingGas)*fee;
+        const reserve=price+(150000n+1150000n+openingGas)*fee;
         const balance=await provider.getBalance(wallet.address,'pending');
         console.log('Estimated ETH budget for claim, automatic redemption and any tide opening:',E.formatEther(reserve));
         if(balance<reserve)throw Error('Fund '+wallet.address+' before mining. Available ETH: '+E.formatEther(balance));
@@ -169,7 +173,7 @@ async function run() {
             fs.renameSync(temp,proofPath);
         }
         console.log('Proof saved. Retry this slot with: npm run mainnet -- mine '+slot);
-        await send(c.claim,[slot,key.root,proof.nonces]);
+        await send(c.claim,[slot,key.root,proof.nonces],price);
         if(await c.owner(slot)!==key.root)throw Error('Could not confirm lot ownership.');
         await redeemClaim(slot,key);
     } finally { await provider.destroy(); }

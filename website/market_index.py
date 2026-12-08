@@ -5,9 +5,10 @@ import time
 from pathlib import Path
 from indexer import CLOSED, FIRST, POSTED, SITE, ZERO, rpc, save
 
-REGISTRY = '0xf80cc5c414c690eae6d78822bbbd6bda4f7990b2'
+REGISTRY = '0x2aba65ce5616d979e336c2b910617c4c74692db9'
+TIDE = '0xa5e5d8239144c7dff50a5e75c414b9ac79c44b8f'
 ISSUED = '0xdb5223e0ef73693915cdacfaee2c7f4d083e9fdf265bf378e800d75a4248498c'
-CHECKPOINT = Path(os.environ.get('TID_DATA_DIR', '/var/lib/tid73')) / 'market-checkpoint.json'
+CHECKPOINT = Path(os.environ.get('TID_DATA_DIR', '/var/lib/tid73')) / 'market-paid-registry-checkpoint.json'
 
 
 def logs(addresses, topics, start, end):
@@ -39,7 +40,7 @@ def update():
     if state and rpc('eth_getBlockByNumber', [hex(state['block']), False])['hash'] != state['hash']:
         state = None
     if state is None:
-        state = dict(block=FIRST - 1, assets={})
+        state = dict(block=FIRST - 1, assets={TIDE: dict(symbol='TIDE', orders={}, volumeWei='0', filled=0, recent=[])})
     output = SITE / 'market.json'
     if state['block'] == end and output.exists():
         return

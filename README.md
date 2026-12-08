@@ -8,7 +8,8 @@ The [official website](https://tid73.xyz) shows mainnet issuance, recent claims,
 
 | Contract | Current official address |
 | --- | --- |
-| TID-73 registry | [0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2](https://etherscan.io/address/0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2) |
+| Official issuance registry (0.01 ETH per launch) | [0x2aBa65ce5616d979E336C2b910617c4c74692db9](https://etherscan.io/address/0x2aBa65ce5616d979E336C2b910617c4c74692db9) |
+| Original TIDE registry | [0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2](https://etherscan.io/address/0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2) |
 | TIDE asset and marketplace | [0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f](https://etherscan.io/address/0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f) |
 
 The [deployment transaction](https://etherscan.io/tx/0x0b5d221a049d98a071b989701d36a9413839bdd433f159576f976c0fdf8190ec) created both contracts at block 26584211. Work per stage starts at 2^36 and increases by 2^28 per slot. The mainnet CLI below targets this deployment.
@@ -18,6 +19,12 @@ The [deployment transaction](https://etherscan.io/tx/0x0b5d221a049d98a071b989701
 The earlier low-difficulty [registry](https://etherscan.io/address/0x333Adc7F0C8381CD53F4d91BFD1194796429f092) and [TIDE asset](https://etherscan.io/address/0x55717937133bae351d2b8FfD632c0b2C3eeEa548) remain on Ethereum. The current addresses above were deployed by 0x730A8862Af643A63948cD7b39c5d0E0A94DE687f.
 
 The [original registry](https://etherscan.io/address/0xf8299a9F51F2BfC2BA18a171fdF1D52AF562275B) and [original TIDE](https://etherscan.io/address/0x9A18B5DfCA3053180a58DEe05Eb1aDd0Ced3D1AD) remain accessible. Balances, lot keys and listings are specific to each deployment. There is no automatic migration.
+
+## Launch an asset
+
+Open [Launchpad](https://tid73.xyz/#launchpad) and review the ticker, reward per lot and ETH claim price. Choose the current registry schedule to issue on Ethereum mainnet. The issuing wallet pays 0.01 ETH plus network gas. The contract deploys the asset and sends the issuance fee to the protocol treasury in one transaction. Custom schedules are available for planning only. Once the confirmed issuance has been indexed, the asset appears in Market.
+
+The CLI uses TIDE by default. Set the environment variable `TID_SYMBOL` to the registered ticker to mine another asset. For a paid claim, set `TID_MAX_CLAIM_ETH` to the maximum ETH claim price you accept. Network gas is additional. Run `npm run mainnet -- status` to check the contract and price.
 
 ## Repository guide
 
