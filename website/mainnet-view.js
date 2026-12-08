@@ -253,6 +253,7 @@ function assetCard(address,asset){
  const badge=document.createElement('span');badge.className='mintFeeBadge';
  if(typeof asset.mintPriceWei==='string' && /^\d+$/.test(asset.mintPriceWei)){
   const fee=BigInt(asset.mintPriceWei);
+  badge.dataset.fee=fee===0n?'free':'paid';
   badge.textContent=fee===0n?'Free mint':'Paid mint · '+ethers.formatEther(fee)+' ETH';
   badge.title='Per claim. Network gas is additional.';
  }else{badge.textContent='Mint fee pending'}

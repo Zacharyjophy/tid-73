@@ -117,3 +117,6 @@ section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
 #fixedClaimFee strong{display:block;margin-top:5px;font:500 1rem var(--mono)}
 .mintIdentity{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
 .mintFeeBadge{display:inline-block;padding:3px 7px;border:1px solid var(--line);border-radius:4px;font-size:.76rem;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+.mintFeeBadge[data-fee="free"]{color:#a3eac0;background:#142a20;border-color:#426e54}
+.mintFeeBadge[data-fee="paid"]{color:#ffcf88;background:#332518;border-color:#836039}
