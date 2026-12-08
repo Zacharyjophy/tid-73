@@ -6,3 +6,15 @@ button[aria-pressed=true]{background:#e8eae7;color:#101113}
 .supplyCap{display:block;font-variant-numeric:tabular-nums}
 #portfolio{color:inherit;background:#111214;border:1px solid #45464a;border-radius:10px;width:min(30rem,92vw);max-height:80vh;padding:1.4rem}
 #portfolio::backdrop{background:#000a}#portfolioAddress,#tokenResult{overflow-wrap:anywhere}#portfolio .ledger{align-items:baseline}#portfolio .ledger span{overflow-wrap:anywhere;text-align:right}#portfolio input{width:100%}#portfolio h2{margin:0}
+
+.issuance .meter{--fill:#56d991;padding:1.25rem 0;border-bottom:1px solid var(--line)}
+.issuance #tokenMeter{--fill:#b5eed0}
+.meterHead,.minerSummary{display:flex;align-items:baseline;justify-content:space-between;gap:1rem}
+.meterHead h3{margin:0;font-size:1rem}.meterPercent{font:500 .85rem var(--mono);color:var(--fill)}
+.meterValue{margin:.35rem 0 .85rem;color:var(--muted);font-size:.85rem}
+.meterValue strong{font-size:1.55rem;line-height:1.25;color:#f3f6f4;font-weight:600}
+.meterTrack{height:8px;background:#26302b;border-radius:4px;overflow:hidden}
+.meterTrack i{display:block;height:100%;background:var(--fill);transform:scaleX(0);transform-origin:left}
+@media(prefers-reduced-motion:no-preference){.meterTrack i{transition:transform 350ms ease-out}}
+.issuance .meter p,.minerSummary{font-size:.82rem;color:var(--muted);margin:.55rem 0 0}
+.minerSummary{padding-top:.75rem}.minerSummary strong{color:#f3f6f4}

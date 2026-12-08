@@ -30,17 +30,26 @@ function renderPublic(data){
  if(previous?.block===data.block)return;
  document.querySelector('#claims').textContent=number(data.claims);
  document.querySelector('#holdersCount').textContent=number(data.holders.length);
- document.querySelector('#percent').textContent=(100*data.claims/9344).toFixed(2)+'% claimed';
- document.querySelector('#progress').value=data.claims;
+ renderMeter('#miningMeter',data.unlocked);
+ renderMeter('#tokenMeter',Number(data.minted));
+ document.querySelector('#minerWallets').textContent=data.claimSenders?number(data.claimSenders.length):'—';
  const list=document.querySelector('#recent');list.replaceChildren();
  for(const item of data.recent){const r=document.createElement('div');r.className='ledger';r.append('Lot #'+number(item.slot),explorer('tx',item.tx,'Block '+number(item.block)+' ↗'));list.append(r)}
  if(!data.recent.length)list.textContent='Awaiting the first confirmed claim.';
  holders();countdown();
 }
+function renderMeter(selector,value){
+ const meter=document.querySelector(selector),track=meter.querySelector('.meterTrack');
+ const fraction=value/Number(track.getAttribute('aria-valuemax'));
+ meter.querySelector('.meterValue strong').textContent=number(value);
+ meter.querySelector('.meterPercent').textContent=(fraction*100).toFixed(2)+'%';
+ track.setAttribute('aria-valuenow',String(value));
+ track.firstElementChild.style.transform='scaleX('+fraction+')';
+}
 function countdown(){
  if(!publicState)return;
  const {start,unlocked,claims}=publicState,remain=Math.max(0,start+unlocked/128*900-Math.floor(Date.now()/1000));
- document.querySelector('#nextTide').textContent=number(unlocked-claims)+' open slots · '+(unlocked===9344?'All tides unlocked':remain?'Next tide in '+Math.floor(remain/60)+'m '+String(remain%60).padStart(2,'0')+'s':'Awaiting next indexed block');
+ document.querySelector('#nextTide').textContent=number(unlocked-claims)+' available · '+(unlocked===9344?'All tides unlocked':remain?'+128 in '+Math.floor(remain/60)+'m '+String(remain%60).padStart(2,'0')+'s':'Awaiting next indexed block');
 }
 setInterval(countdown,1000);
 

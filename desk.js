@@ -15,7 +15,7 @@ for(let j=0;j<89;j++){
  for(let i=128;i>=0;i--){let [x,y]=point(-1.25+i/51.2,v+.023);ctx.lineTo(x,y)}ctx.closePath();ctx.fillStyle='#090a0b';ctx.fill();
  ctx.beginPath();for(let i=0;i<=128;i++){const [x,y]=point(-1.25+i/51.2,v);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)}ctx.strokeStyle='rgba(238,238,238,'+(.32+.57*Math.sin(Math.PI*j/90))+')';ctx.lineWidth=1.55;ctx.stroke();
 }
-const stripes=$('#stripes');for(let i=0;i<73;i++)stripes.append(document.createElement('i'));
+const stripes=$('#stripes');if(stripes)for(let i=0;i<73;i++)stripes.append(document.createElement('i'));
 const fmt=n=>BigInt(n).toLocaleString('en-US');
 function rank(a,b){
  const d=ethers.parseEther(a.price)*BigInt(b.amount)-ethers.parseEther(b.price)*BigInt(a.amount);
@@ -32,7 +32,7 @@ async function refresh(){
  const data=await(await fetch(publicSite?'/state.json':'/state',{cache:'no-store'})).json(),changed=JSON.stringify(data.sales)!==JSON.stringify(state?.sales);
  const lotsChanged=JSON.stringify([data.localLots,data.offers])!==JSON.stringify([state?.localLots,state?.offers]);
  if(!publicSite && !state && data.nextSlot<data.unlocked){$('#slotids').value=data.nextSlot;$('#cmd').textContent='node client.mjs mine '+data.nextSlot}
- state=data;if(publicSite)renderPublic(state);else if(lotsChanged)renderLots();if(changed)renderOrders();$('#slots').textContent=fmt(state.unlocked);$('#minted').textContent=fmt(state.minted);const n=state.unlocked/128;$('#tide').textContent='Tide '+n+' / 73 · 128 lots per tide';[...stripes.children].forEach((el,i)=>el.classList.toggle('open',i<n));
+ state=data;if(publicSite)renderPublic(state);else if(lotsChanged)renderLots();if(changed)renderOrders();$('#slots').textContent=fmt(state.unlocked);$('#minted').textContent=fmt(state.minted);if(!publicSite){const n=state.unlocked/128;$('#tide').textContent='Tide '+n+' / 73 · 128 lots per tide';[...stripes.children].forEach((el,i)=>el.classList.toggle('open',i<n));}
  if(contract)await walletBalances();
 }
 let walletVersion=0;
