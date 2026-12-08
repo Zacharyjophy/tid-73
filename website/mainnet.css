@@ -135,5 +135,16 @@ section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
 #reviewDetails summary{cursor:pointer;color:#b6d9be}#reviewIds{max-height:7rem;overflow:auto;font-size:.84rem;line-height:1.6}
 .reviewGas{color:#bac4bc;font-size:.86rem}.reviewActions{display:flex;gap:10px;justify-content:flex-end}.reviewActions button{min-height:44px}
 
-#marketFills{overflow:hidden}.ledger.fillRow{display:grid;grid-template-columns:minmax(12rem,1fr) 1fr auto;gap:12px;align-items:center}.fillRow time{color:#b4c1b9;font-variant-numeric:tabular-nums}.fillPager:not([hidden]){display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:18px}.fillPager span{font-variant-numeric:tabular-nums}
-@media(max-width:640px){.ledger.fillRow{grid-template-columns:1fr auto;gap:4px 10px}.fillRow time{grid-column:1/-1;font-size:.75rem}}
+/* Shared table columns keep every fill aligned to its heading. */
+.fillsTable{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.fillsTable th,.fillsTable td{padding:12px 4px;text-align:right;border-bottom:1px solid #343538}
+.fillsTable th{font:500 .8rem/1.4 system-ui,sans-serif;color:#b6bdb9}
+.fillsTable td{font:normal .9rem/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fillsTable :is(th,td):first-child{width:40%;text-align:left;padding-left:0}
+.fillsTable :is(th,td):last-child{padding-right:0}
+.fillsTable time{display:flex;flex-wrap:wrap;gap:0 .75em}
+.fillsTable time span:first-child{color:#acb6b0}
+.fillsTable td a{text-underline-offset:3px}
+.fillPager:not([hidden]){display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:18px}
+.fillPager span{font-variant-numeric:tabular-nums}
+@media(max-width:640px){.fillsTable time{flex-direction:column}.fillsTable td{font-size:.84rem}.fillsTable th{font-size:.76rem}.fillsTable :is(th,td):first-child{width:36%}.fillPager:not([hidden]){justify-content:space-between;gap:4px}}

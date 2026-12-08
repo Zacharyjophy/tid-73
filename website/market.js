@@ -54,7 +54,7 @@
  el('sweepN').oninput=updateSweep;
  let fillAsset='',fillStart=0,fillHead='',fillSignature='';
  const pageSize=10;
- const fillTime=new Intl.DateTimeFormat('en-GB',{year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'UTC',hour12:false});
+
  function renderFills(asset){
   const rows=asset.recent,head=rows[0]?.id||'';
   const sameAsset=fillAsset===selected;
@@ -67,21 +67,29 @@
   const signature=JSON.stringify([selected,fillStart,rows.length,visible]);
   if(signature===fillSignature)return;
   fillSignature=signature;
+  el('fillUnits').textContent='Amount ('+asset.symbol+')';
   const fills=el('marketFills');
   const oldPositions=new Map(Array.from(fills.children,r=>[r.dataset.id,r.offsetTop]));
   fills.replaceChildren();
   for(const [i,f] of visible.entries()){
-   const row=node('div','','ledger fillRow');row.dataset.id=f.id;
+   const row=node('tr','','fillRow');row.dataset.id=f.id;
    const time=node('time','Time unavailable');
-   if(f.timestamp){const date=new Date(f.timestamp*1000);time.dateTime=date.toISOString();time.textContent=fillTime.format(date)+' UTC'}
-   row.append(time,node('span',fmt(f.amount)+' '+asset.symbol),explorer('tx',f.tx,eth(f.wei)+' ETH ↗'));fills.append(row);
+   if(f.timestamp){
+    const iso=new Date(f.timestamp*1000).toISOString();
+    time.dateTime=iso;time.replaceChildren(node('span',iso.slice(0,10)),node('span',iso.slice(11,19)));
+   }
+   const when=node('td',''),amount=node('td',fmt(f.amount)),total=node('td','');
+   when.append(time);
+   const link=explorer('tx',f.tx,eth(f.wei));
+   link.setAttribute('aria-label',eth(f.wei)+' ETH · View transaction');
+   total.append(link);row.append(when,amount,total);fills.append(row);
    if(added>0&&fillStart===0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const prior=oldPositions.get(f.id);
     const dy=prior===undefined?-row.offsetHeight:prior-row.offsetTop;
     row.animate([{transform:'translateY('+dy+'px)',opacity:i<added?0:1},{transform:'translateY(0)',opacity:1}],{duration:240,easing:'ease-out'});
    }
   }
-  if(!rows.length)fills.append(node('p','No confirmed sales yet.'));
+  if(!rows.length){const row=node('tr',''),cell=node('td','No confirmed sales yet.');cell.colSpan=3;row.append(cell);fills.append(row)}
   el('fillPager').hidden=rows.length<=pageSize;
   el('fillPrev').disabled=fillStart===0;el('fillNext').disabled=fillStart+pageSize>=rows.length;
   el('fillPage').textContent=(fillStart+1)+'–'+Math.min(fillStart+pageSize,rows.length)+' of '+rows.length;
