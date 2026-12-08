@@ -250,7 +250,14 @@ function assetCard(address,asset){
  const card=document.createElement('article'),head=document.createElement('div');
  const title=document.createElement('h4');title.textContent=asset.symbol;
  const link=explorer('address',address,address.slice(0,8)+'…'+address.slice(-6)+' ↗');link.title=address;
- head.append(title,link);card.append(head);
+ const badge=document.createElement('span');badge.className='mintFeeBadge';
+ if(typeof asset.mintPriceWei==='string' && /^\d+$/.test(asset.mintPriceWei)){
+  const fee=BigInt(asset.mintPriceWei);
+  badge.textContent=fee===0n?'Free mint':'Paid mint · '+ethers.formatEther(fee)+' ETH';
+  badge.title='Per claim. Network gas is additional.';
+ }else{badge.textContent='Mint fee pending'}
+ const identity=document.createElement('div');identity.className='mintIdentity';identity.append(title,badge);
+ head.append(identity,link);card.append(head);
  const progress=document.createElement('div');
  progress.className='miniMining';
  progress.innerHTML='<div class="miniHead"><span>Mining progress</span><strong></strong></div><div class="miniRail" aria-hidden="true"><i></i><i></i></div><div class="miniLegend"><span></span><span></span></div><small></small>';
@@ -311,7 +318,7 @@ async function syncAssetDirectory(){
   if(!res.ok)throw Error();
   const data=await res.json(),entries=Object.entries(data.assets).filter(([addr])=>addr.toLowerCase()!==hiddenSiteAsset).reverse();
   if(entries.some(([address,asset])=>!ethers.isAddress(address)||!/^(?:[A-Z]{3,8}|[0-9]{2,8})$/.test(asset.symbol)))throw Error();
-  const key=JSON.stringify(entries.map(([address,asset])=>[address,asset.symbol]));
+  const key=JSON.stringify(entries.map(([address,asset])=>[address,asset.symbol,asset.mintPriceWei]));
   if(directoryKey!==key){assetDirectory.replaceChildren(...entries.map(([address,asset])=>assetCard(address,asset)));directoryKey=key}
   entries.forEach(([,asset],i)=>updateMiningCard(assetDirectory.children[i],asset,data.timestamp));
   directoryState.textContent=entries.length+' registered '+(entries.length===1?'asset':'assets')+' · Block '+number(data.block);

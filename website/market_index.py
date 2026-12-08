@@ -22,10 +22,14 @@ def logs(addresses, topics, start, end):
 REDEEMED = '0xa779c6b617217cffe58184e2af6c96f51d1858f3de69cb4cd39d71f243ca43c9'
 
 
+def mint_price_wei(address, block):
+    return str(int(rpc('eth_call', [dict(to=address, data='0x6817c76c'), hex(block)]), 16))
+
+
 def new_asset(address, symbol, reward, block):
     start = int(rpc('eth_call', [dict(to=address, data='0xbe9a6555'), hex(block)]), 16)
     return dict(symbol=symbol, orders={}, volumeWei='0', filled=0, recent=[],
-                start=start, unitsPerLot=str(reward), claims=0, redeemedLots=0)
+                start=start, mintPriceWei=mint_price_wei(address, block), unitsPerLot=str(reward), claims=0, redeemedLots=0)
 
 
 def apply_order(asset, event):
@@ -55,9 +59,14 @@ def update():
     if state is None:
         state = dict(block=FIRST - 1, assets={TIDE: new_asset(TIDE, 'TIDE', 1000, end)})
     output = SITE / 'market.json'
-    if state['block'] == end and output.exists():
-        return
     book = state['assets']
+    missing_prices = [address for address, asset in book.items() if 'mintPriceWei' not in asset]
+    for address in missing_prices:
+        book[address]['mintPriceWei'] = mint_price_wei(address, end)
+    if state['block'] == end and missing_prices:
+        save(CHECKPOINT, state)
+    if state['block'] == end and output.exists() and not missing_prices:
+        return
     for start in range(state['block'] + 1, end + 1, 500):
         last = min(start + 499, end)
         block = rpc('eth_getBlockByNumber', [hex(last), False])

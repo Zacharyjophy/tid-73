@@ -115,3 +115,5 @@ section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
 #fixedClaimFee{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}
 #fixedClaimFee span{color:var(--muted);font-size:.82rem}
 #fixedClaimFee strong{display:block;margin-top:5px;font:500 1rem var(--mono)}
+.mintIdentity{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
+.mintFeeBadge{display:inline-block;padding:3px 7px;border:1px solid var(--line);border-radius:4px;font-size:.76rem;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
