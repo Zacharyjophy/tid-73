@@ -24,8 +24,8 @@ contract TIDAsset is Syndrel {
     event Approval(address indexed holder,address indexed spender,uint256 amount);
     event Redeemed(uint32 indexed slot,address indexed recipient,uint64 units);
 
-    constructor(string memory ticker,uint64 reward,uint64 base,uint64 step,IExecutionEvidence v,uint128 price,address publisher,address fund)
-        Syndrel(base,step,v,fund) { symbol=ticker;unitsPerLot=reward;mintPrice=price;issuer=publisher; }
+    constructor(string memory ticker,uint64 reward,uint64 base,uint64 step,uint128 price,address publisher,address fund)
+        Syndrel(base,step,fund) { symbol=ticker;unitsPerLot=reward;mintPrice=price;issuer=publisher; }
     function name() external view returns(string memory){return symbol;}
     function maxSupply() external view returns(uint256){return uint256(CAP)*unitsPerLot;}
     function redeemMessage(uint32 slot,address to) public view returns(bytes32){
@@ -97,9 +97,8 @@ contract TID73 {
     address public immutable treasury;
     uint64 public immutable base;
     uint64 public immutable step;
-    IExecutionEvidence public immutable gate;
     event Issued(string ticker,address indexed token,address indexed issuer,uint64 unitsPerLot);
-    constructor(uint64 b,uint64 s,IExecutionEvidence g,address fund){require(fund!=address(0));treasury=fund;base=b;step=s;gate=g;issue("TIDE",1000);}
+    constructor(uint64 b,uint64 s,address fund){require(fund!=address(0));treasury=fund;base=b;step=s;issue("TIDE",1000);}
     function issue(string memory ticker,uint64 reward) public returns(address token){
         return issuePaid(ticker,reward,0);
     }
@@ -107,7 +106,7 @@ contract TID73 {
         bytes memory t=bytes(ticker);
         require(t.length>=3 && t.length<=8 && reward>0 && asset[ticker]==address(0));
         for(uint i=0;i<t.length;i++) require(t[i]>=0x41 && t[i]<=0x5a);
-        token=address(new TIDAsset(ticker,reward,base,step,gate,mintPrice,msg.sender,treasury));
+        token=address(new TIDAsset(ticker,reward,base,step,mintPrice,msg.sender,treasury));
         asset[ticker]=token;emit Issued(ticker,token,msg.sender,reward);
     }
 }

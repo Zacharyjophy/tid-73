@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-interface IExecutionEvidence {
-    function accepted(bytes32 leaf, bytes calldata evidence) external view returns (bool);
-}
-
 contract Syndrel {
     uint16 public constant MARKET_FEE_BPS = 200;
     address public immutable treasury;
@@ -26,7 +22,6 @@ contract Syndrel {
     uint64 public immutable start;
     uint64 public immutable baseWork;
     uint64 public immutable slope;
-    IExecutionEvidence public immutable gate;
     mapping(uint32 => bytes32) public anchor;
     mapping(uint32 => bytes32) public owner;
     mapping(uint32 => mapping(bytes32 => bool)) public usedRoot;
@@ -39,11 +34,11 @@ contract Syndrel {
     event Offer(uint32 indexed slot,uint64 seq,uint128 price,address payout,uint64 expiry);
     event Trade(uint32 indexed slot,uint64 seq,bytes32 buyer,uint128 price);
 
-    constructor(uint64 base,uint64 increment,IExecutionEvidence verifier,address fund){
+    constructor(uint64 base,uint64 increment,address fund){
         require(fund!=address(0));treasury=fund;
         require(base>1 && increment>0 && uint256(base)+uint256(increment)*(CAP-1)<2**56);
-        if(block.chainid!=31337) require(address(verifier).code.length>0 && base==2**40 && increment==2**32);
-        baseWork=base; slope=increment; gate=verifier; start=uint64(block.timestamp);
+        if(block.chainid!=31337) require(base==2**40 && increment==2**32);
+        baseWork=base; slope=increment; start=uint64(block.timestamp);
     }
     function open(uint32 tide) external {
         require(tide<73 && block.timestamp>=uint256(start)+uint256(tide)*15 minutes);
@@ -63,7 +58,7 @@ contract Syndrel {
         return sha256(abi.encodePacked("SYNDREL/3",block.chainid,address(this),seed,slot,root,msg.sender));
     }
     function collectMintPrice() internal virtual { require(msg.value==0); }
-    function claim(uint32 slot,bytes32 root,uint64[4] calldata nonces,bytes calldata evidence) external payable {
+    function claim(uint32 slot,bytes32 root,uint64[4] calldata nonces) external payable {
         collectMintPrice();
         require(owner[slot]==0 && !usedRoot[slot][root]);
         bytes32 c=challenge(slot,root);
@@ -74,7 +69,6 @@ contract Syndrel {
             require(uint256(uint64(bytes8(leaf)))<threshold,"difficulty");
             c=leaf;
         }
-        if(address(gate)!=address(0)) require(evidence.length!=0 && gate.accepted(leaf,evidence),"hardware");
         usedRoot[slot][root]=true; owner[slot]=root;
         emit Found(slot,root,nonces,leaf);
     }

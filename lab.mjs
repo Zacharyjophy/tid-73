@@ -12,11 +12,11 @@ const webPort=Number(process.env.TID_WEB_PORT || 18732);
 const webHost='127.0.0.1:'+webPort;
 await rpc.listen(rpcPort,'127.0.0.1');
 const p=new E.JsonRpcProvider('http://127.0.0.1:'+rpcPort),s=await p.getSigner();
-const path='.lab/deployment-bound-work-v3.json';
+const path='.lab/deployment-open-work.json';
 let c;
 if(fs.existsSync(path)) c=new E.Contract(JSON.parse(fs.readFileSync(path)).address,artifact.abi,s);
 else{
- const reg=await new E.ContractFactory(factory.abi,factory.evm.bytecode.object,s).deploy(65536,256,E.ZeroAddress,await (await p.getSigner(2)).getAddress());
+ const reg=await new E.ContractFactory(factory.abi,factory.evm.bytecode.object,s).deploy(65536,256,await (await p.getSigner(2)).getAddress());
  await reg.waitForDeployment();c=new E.Contract(await reg.asset('TIDE'),artifact.abi,s);
  fs.writeFileSync(path,JSON.stringify({address:c.target,registry:reg.target}));await(await c.open(0)).wait();
 }

@@ -33,4 +33,4 @@ On first start the local service deploys the registry and TIDE. Mine a slot from
 
 The miner selects OpenCL GPUs by capability, without a model allowlist. On every device it compiles the mining kernel and compares GPU output against SHA-256 reference results before scheduling jobs. Run `python miner.py check` to see each detected GPU, driver, and result. A mixed machine can mine on the devices that pass. The GeForce RTX 4070 SUPER has been tested locally. Other GeForce, RTX workstation, and data-center models need the same test on their actual driver. CPU OpenCL devices are excluded.
 
-This check tests computation locally. Hardware-enforced mining additionally requires authenticated evidence from an approved execution environment. A gated deployment requires a nonempty hex `evidence` field per submitted proof. The OpenCL miner alone cannot produce it. There is no production attestation verifier in this release.
+GPU detection is local. Claims require four valid work nonces bound to the submitting Ethereum account. The contract accepts valid work regardless of hardware and requires no device certificate. Multiple devices can mine for one wallet.
