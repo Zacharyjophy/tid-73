@@ -85,7 +85,15 @@ async function run() {
         console.log('Wallet:',wallet.address,'| Slot:',slot);
         if(action==='redeem'){
             if(owner!==key.root) throw Error('This slot is not held by this wallet and key format.');
-            const message=await c.redeemMessage(slot,wallet.address);
+            const [sequence,units,quotedMessage]=await Promise.all([
+                c.sequence(slot), c.unitsPerLot(), c.redeemMessage(slot,wallet.address)
+            ]);
+            if(sequence!==0n || units!==1000n) throw Error('Unexpected initial lot state.');
+            const message=E.sha256(E.solidityPacked(
+                ['string','uint256','address','uint32','uint64','bytes32','address','uint64'],
+                ['TID73/REDEEM/1',1,TIDE,slot,sequence,key.root,wallet.address,units]
+            ));
+            if(message!==quotedMessage) throw Error('Redemption digest mismatch.');
             await send(c.redeem,[slot,wallet.address,sign(key,message)]);
             console.log('Redeemed to',wallet.address); return;
         }
