@@ -60,7 +60,7 @@ contract Syndrel {
     function challenge(uint32 slot,bytes32 root) public view returns(bytes32){
         bytes32 seed=anchor[slot/PER_TIDE];
         require(slot<CAP && seed!=0 && root!=0);
-        return sha256(abi.encodePacked("SYNDREL/2",block.chainid,address(this),seed,slot,root));
+        return sha256(abi.encodePacked("SYNDREL/3",block.chainid,address(this),seed,slot,root,msg.sender));
     }
     function collectMintPrice() internal virtual { require(msg.value==0); }
     function claim(uint32 slot,bytes32 root,uint64[4] calldata nonces,bytes calldata evidence) external payable {

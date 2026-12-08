@@ -5,7 +5,7 @@ import {artifact,factory,key,sign} from './protocol.mjs';
 const [op,ids,arg]=process.argv.slice(2);
 const p=new E.JsonRpcProvider('http://127.0.0.1:'+Number(process.env.TID_RPC_PORT || 18546)),s=await p.getSigner(op==='buy'||op==='fill'?1:0);
 if((await p.getNetwork()).chainId!==31337n)throw Error('Local laboratory only');
-const deployment=JSON.parse(fs.readFileSync('.lab/deployment-market-bilateral200.json'));
+const deployment=JSON.parse(fs.readFileSync('.lab/deployment-bound-work-v3.json'));
 const registry=new E.Contract(deployment.registry,factory.abi,s);
 if(op==='issue'){await(await registry.issuePaid(ids,BigInt(arg),BigInt(process.argv[5]||'0'))).wait();console.log(await registry.asset(ids));await p.destroy();process.exit(0)}
 const token=await registry.asset(process.env.TID_ASSET||'TIDE');
@@ -31,13 +31,13 @@ if(op==='mine'||op==='prepare'){
  const slots=[...new Set(ids.split(',').map(Number))],jobs=[],keys=new Map();
  for(const slot of slots){if(process.env.TID_STOP_FILE && fs.existsSync(process.env.TID_STOP_FILE))break;if(await c.owner(slot)!==E.ZeroHash)continue;await(await c.open(Math.floor(slot/128))).wait();const k=saveKey();keys.set(slot,k);jobs.push([slot,(await c.challenge(slot,k.root)).slice(2),Number(await c.work(slot))])}
  fs.writeFileSync(lab+'/jobs.json',JSON.stringify(jobs));
- fs.writeFileSync(lab+'/owners.json',JSON.stringify({token,roots:Object.fromEntries([...keys].map(([i,k])=>[i,k.root]))}));
+ fs.writeFileSync(lab+'/owners.json',JSON.stringify({token,submitter:await s.getAddress(),roots:Object.fromEntries([...keys].map(([i,k])=>[i,k.root]))}));
  if(op==='prepare'){console.log(lab);await p.destroy();process.exit(0)}
  const proofs=JSON.parse(execFileSync(process.env.SYNDREL_PYTHON||'python',['miner.py','mine','--jobs',lab+'/jobs.json'],{encoding:'utf8'}));
  for(const r of proofs){if(process.env.TID_STOP_FILE && fs.existsSync(process.env.TID_STOP_FILE))break;try{const tx=await c.claim(r.slot,keys.get(r.slot).root,r.nonces,claimEvidence(r),{value:price});await tx.wait();console.log(JSON.stringify({slot:r.slot,tx:tx.hash}))}catch(e){console.error(r.slot,e.shortMessage||e.message);process.exitCode=1}}
 }else if(op==='submit'){
  const manifest=JSON.parse(fs.readFileSync(ids)),rs=JSON.parse(fs.readFileSync(arg));
- if(manifest.token!==token)throw Error('Asset mismatch');
+ if(manifest.token!==token || manifest.submitter!==await s.getAddress())throw Error('Claim asset or submitter mismatch. Prepare a new job for this account.');
  for(const r of rs)await(await c.claim(r.slot,manifest.roots[r.slot],r.nonces,claimEvidence(r),{value:price})).wait();
 }else if(op==='sell'||op==='cancel'||op==='redeem'){
  const slot=Number(ids),root=await c.owner(slot),sk=fs.readFileSync('.lab/'+root+'.key');

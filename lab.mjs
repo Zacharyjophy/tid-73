@@ -12,7 +12,7 @@ const webPort=Number(process.env.TID_WEB_PORT || 18732);
 const webHost='127.0.0.1:'+webPort;
 await rpc.listen(rpcPort,'127.0.0.1');
 const p=new E.JsonRpcProvider('http://127.0.0.1:'+rpcPort),s=await p.getSigner();
-const path='.lab/deployment-market-bilateral200.json';
+const path='.lab/deployment-bound-work-v3.json';
 let c;
 if(fs.existsSync(path)) c=new E.Contract(JSON.parse(fs.readFileSync(path)).address,artifact.abi,s);
 else{
