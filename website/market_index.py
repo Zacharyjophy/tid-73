@@ -3,12 +3,13 @@ import json
 import os
 import time
 from pathlib import Path
+from functools import lru_cache
 from indexer import CLOSED, FOUND, FIRST, POSTED, SITE, ZERO, rpc, save
 
 REGISTRY = '0x2aba65ce5616d979e336c2b910617c4c74692db9'
 TIDE = '0xa5e5d8239144c7dff50a5e75c414b9ac79c44b8f'
 ISSUED = '0xdb5223e0ef73693915cdacfaee2c7f4d083e9fdf265bf378e800d75a4248498c'
-CHECKPOINT = Path(os.environ.get('TID_DATA_DIR', '/var/lib/tid73')) / 'market-numeric-checkpoint.json'
+CHECKPOINT = Path(os.environ.get('TID_DATA_DIR', '/var/lib/tid73')) / 'market-fill-history-v1.json'
 
 
 PAID_REGISTRY = '0xcd1c084239e177cc1c821bda5468a74e2d7ee7fd'
@@ -33,6 +34,11 @@ def new_asset(address, symbol, reward, block):
                 start=start, mintPriceWei=mint_price_wei(address, block), unitsPerLot=str(reward), claims=0, redeemedLots=0)
 
 
+@lru_cache(maxsize=512)
+def block_time(block_hash):
+    return int(rpc('eth_getBlockByHash', [block_hash, False])['timestamp'], 16)
+
+
 def apply_order(asset, event):
     topics = event['topics']
     order = str(int(topics[1], 16))
@@ -45,7 +51,8 @@ def apply_order(asset, event):
     if party != ZERO:
         asset['volumeWei'] = str(int(asset['volumeWei']) + int(listing['wei']))
         asset['filled'] += 1
-        asset['recent'] = [dict(**listing, buyer=party, tx=event['transactionHash'])] + asset['recent'][:9]
+        asset['recent'] = [dict(**listing, buyer=party, tx=event['transactionHash'],
+                                timestamp=block_time(event['blockHash']))] + asset['recent']
 
 
 def update():
