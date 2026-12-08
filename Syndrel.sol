@@ -40,8 +40,10 @@ contract Syndrel {
         if(block.chainid!=31337) require(base==2**36 && increment==2**28);
         baseWork=base; slope=increment; start=uint64(block.timestamp);
     }
+    function unlockInterval() public view virtual returns(uint256){ return 15 minutes; }
+    function afterClaim() internal virtual {}
     function open(uint32 tide) external {
-        require(tide<73 && block.timestamp>=uint256(start)+uint256(tide)*15 minutes);
+        require(tide<73 && block.timestamp>=uint256(start)+uint256(tide)*unlockInterval());
         if(anchor[tide]!=0) return;
         bytes32 seed=blockhash(block.number-1);
         require(seed!=0);
@@ -71,6 +73,7 @@ contract Syndrel {
         }
         usedRoot[slot][root]=true; owner[slot]=root;
         emit Found(slot,root,nonces,leaf);
+        afterClaim();
     }
     function orderMessage(uint32 slot, bytes32 next, Order calldata o) public view returns(bytes32){
         return sha256(abi.encodePacked("SYNDREL/ORDER/1",block.chainid,address(this),slot,sequence[slot],owner[slot],next,o.payout,o.price,o.expiry));

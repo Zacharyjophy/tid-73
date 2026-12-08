@@ -11,6 +11,8 @@ ISSUED = '0xdb5223e0ef73693915cdacfaee2c7f4d083e9fdf265bf378e800d75a4248498c'
 CHECKPOINT = Path(os.environ.get('TID_DATA_DIR', '/var/lib/tid73')) / 'market-numeric-checkpoint.json'
 
 
+PAID_REGISTRY = '0xcd1c084239e177cc1c821bda5468a74e2d7ee7fd'
+
 def logs(addresses, topics, start, end):
     return rpc('eth_getLogs', [dict(address=addresses, topics=[topics], fromBlock=hex(start), toBlock=hex(end))])
 
@@ -57,13 +59,15 @@ def update():
     for start in range(state['block'] + 1, end + 1, 500):
         last = min(start + 499, end)
         block = rpc('eth_getBlockByNumber', [hex(last), False])
-        for event in logs([REGISTRY, '0x6f27c16cfa98c44dc825335a60bf7b0d18977a5e'], [ISSUED], start, last):
+        for event in logs([REGISTRY, '0x6f27c16cfa98c44dc825335a60bf7b0d18977a5e', PAID_REGISTRY], [ISSUED], start, last):
             raw = bytes.fromhex(event['data'][2:])
             offset = int.from_bytes(raw[:32], 'big')
             length = int.from_bytes(raw[offset:offset+32], 'big')
             symbol = raw[offset+32:offset+32+length].decode('ascii')
             address = '0x' + event['topics'][1][-40:]
             book[address] = new_asset(address, symbol, int.from_bytes(raw[32:64], 'big'), last)
+            if event['address'].lower() == PAID_REGISTRY:
+                book[address].update(paidMining=True, interval=int(rpc('eth_call', [dict(to=address, data='0x343054cd'), hex(last)]), 16))
         addresses = list(book)
         for i in range(0, len(addresses), 32):
             events = logs(addresses[i:i+32], [POSTED, CLOSED, FOUND, REDEEMED], start, last)

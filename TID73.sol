@@ -10,7 +10,7 @@ contract TIDAsset is Syndrel {
     address public immutable issuer;
 
     event MintPayment(address indexed payer,uint256 total,uint256 protocolShare);
-    function collectMintPrice() internal override {
+    function collectMintPrice() internal virtual override {
         require(msg.value==mintPrice);
         if(msg.value==0)return;
         uint256 fee=msg.value/20;

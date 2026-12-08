@@ -30,6 +30,18 @@ Numeric tickers use 2–8 digits. To mine 73, run `npm run mainnet -- mine --ass
 
 The CLI uses TIDE by default. Use **Copy mining command** in the Launchpad directory for the selected ticker. For example, `npm run mainnet -- mine --asset TIDE` selects TIDE on Windows, macOS and Linux. The `TID_SYMBOL` environment variable is also supported. For a paid claim, set `TID_MAX_CLAIM_ETH` to the maximum ETH claim price you accept. Network gas is additional. Run `npm run mainnet -- status` to check the contract and price.
 
+### Paid mining with locked liquidity
+
+The paid registry and position locker use Solidity 0.8.30 with the Shanghai EVM target, via-IR compilation and 200 optimizer runs.
+
+Select a 5-minute or 15-minute paid mining schedule to unlock 128 lots per interval. Each successful claim costs 0.00073 ETH plus gas. The 0.01 ETH issuance fee is separate. Claims are nonrefundable. The asset stores 80% until all 9,344 lots are claimed, and contributes 18% to a TIDE/WETH bid for every 128 successful claims. The 2% official share is deposited into one shared ETH reserve on every claim. The reserve remains available across assets and across completed launches. Its current balance can be read on the [paid registry](https://etherscan.io/address/0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD). Anyone can top it up using `fundGas()`. Only the fixed treasury can withdraw official funds to itself.
+
+The 128th claimant fronts transaction gas. The reserve reimburses gas measured around the Uniswap liquidity calls, priced at the lower of the transaction gas price and base fee plus 1 gwei. Normal mining gas remains payable by the claimant. A failed payout is credited for withdrawal. If the reserve cannot cover a batch, the claim and liquidity operations revert together and can be retried after funding. Withdrawing the official share reduces the available budget.
+
+The [locked position contract](https://etherscan.io/address/0x3C1B955d422293B825602e9C87f85BA9e3c281a5) holds Uniswap V3 position NFTs with no withdrawal, approval, transfer or upgrade function. Positions use WETH only at entry. The TIDE bid reference is 0.006 ETH per 1,000 TIDE; the new asset uses a one-time USD 1 reference per lot at settlement, converted using the ETH/USD feed. Tick rounding, market price, depth and fees affect actual execution. Unused WETH rounding dust is carried for that token. If mining never completes, the 80% remains in the project contract.
+
+The directory supplies `npm run mainnet -- mine --paid-asset TICKER` for this mode. The flag selects the paid registry and authorizes its 0.00073 ETH claim fee. Legacy tickers use `--asset`.
+
 ## Repository guide
 
 | Component | Source |

@@ -85,7 +85,12 @@ async function lookupAddress(){
 holderSearch.addEventListener('input',lookupAddress);
 const planner=document.querySelector('#assetPlan');
 planner.elements.mode.onchange=()=>{
- const live=planner.elements.mode.value==='live';
+ const mode=planner.elements.mode.value,live=mode!=='draft',paid=mode.startsWith('batch');
+ const price=planner.elements.price;
+ if(paid&&!price.readOnly){price.dataset.previous=price.value;price.value='0.00073'}
+ if(!paid&&price.readOnly)price.value=price.dataset.previous||'0';
+ price.readOnly=paid;
+ document.querySelector('#selectedSchedule').textContent=live?'128 lots / '+(mode==='batch5'?5:15)+' min':'Custom draft';
  planner.querySelector('fieldset').hidden=live;planner.querySelector('fieldset').disabled=live;
  document.querySelector('#planResult').textContent='Preview your updated schedule.';
 };
@@ -100,11 +105,13 @@ planner.onsubmit=e=>{
  try{
   const ticker=fields.get('ticker'),units=BigInt(fields.get('units')),price=ethers.parseEther(fields.get('price'));
   if(units<1n||units>=2n**64n||price<0n||price>=2n**128n)throw Error('Value outside the registry limits.');
-  const draft=fields.get('mode')==='draft',cap=draft?BigInt(fields.get('cap')):9344n,batch=draft?BigInt(fields.get('batch')):128n,minutes=draft?BigInt(fields.get('minutes')):15n;
+  const draft=fields.get('mode')==='draft',cap=draft?BigInt(fields.get('cap')):9344n,batch=draft?BigInt(fields.get('batch')):128n,minutes=draft?BigInt(fields.get('minutes')):fields.get('mode')==='batch5'?5n:15n;
   if(batch>cap){out.textContent='Lots per unlock must fit within total lots.';return}
   out.textContent=(draft?'Design only · ':'')+(cap*units).toLocaleString('en-US')+' '+ticker+' maximum · '+units.toLocaleString('en-US')+' per lot · '+ethers.formatEther(price)+' ETH per claim · final unlock '+(((cap-1n)/batch)*minutes).toLocaleString('en-US')+' minutes after launch.';
   if(!draft){
-   reviewed={ticker,units,price};
+   const paid=fields.get('mode').startsWith('batch');
+   reviewed={ticker,units,price,paid,interval:Number(minutes)*60};
+   if(paid)out.textContent+=' Successful claims are nonrefundable. 80% funds the asset pool at sellout, 18% funds TIDE liquidity every 128 claims, and 2% funds the shared gas reserve. LP positions are permanently locked.';
 
    issueButton.hidden=false;
   }
@@ -121,19 +128,20 @@ issueButton.onclick=async()=>{
   if(!contract)throw Error('Connect an Ethereum mainnet wallet to issue.');
   const signer=contract.runner;
   if((await signer.provider.getNetwork()).chainId!==1n)throw Error('Switch to Ethereum mainnet.');
-  const registry=new ethers.Contract(/^[0-9]+$/.test(terms.ticker)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':'0x2aBa65ce5616d979E336C2b910617c4c74692db9',[
+  const registry=new ethers.Contract(terms.paid?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':/^[0-9]+$/.test(terms.ticker)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':'0x2aBa65ce5616d979E336C2b910617c4c74692db9',[
    'function asset(string) view returns(address)','function launchFee() view returns(uint256)',
-   'function treasury() view returns(address)','function issuePaid(string,uint64,uint128) payable returns(address)',
+   'function issue(string,uint64,uint16) payable returns(address)','function treasury() view returns(address)','function issuePaid(string,uint64,uint128) payable returns(address)',
    'event Issued(string ticker,address indexed token,address indexed issuer,uint64 unitsPerLot)'
   ],signer);
   const [fee,fund,existing]=await Promise.all([registry.launchFee(),registry.treasury(),registry.asset(terms.ticker)]);
   if(fee!==ethers.parseEther('0.01')||fund.toLowerCase()!=='0x4f0495c1424798f4697c332a766a2ae91659498a')throw Error('Launch terms could not be verified.');
   if(existing!==ethers.ZeroAddress)throw Error('This ticker is already registered.');
-  const args=[terms.ticker,terms.units,terms.price,{value:fee}];
-  await registry.issuePaid.estimateGas(...args);
+  const method=terms.paid?registry.issue:registry.issuePaid;
+  const args=[terms.ticker,terms.units,terms.paid?terms.interval:terms.price,{value:fee}];
+  await method.estimateGas(...args);
   if(reviewed!==terms)throw Error('Review the updated terms.');
   issueStatus.textContent='Confirm issuance in your wallet.';
-  const tx=await registry.issuePaid(...args);
+  const tx=await method(...args);
   submitted=tx.hash;
   issueStatus.replaceChildren('Submitted · ',explorer('tx',submitted,'View transaction'));
   const receipt=await tx.wait();
@@ -243,7 +251,7 @@ function assetCard(address,asset){
  slots.className='miniMining miniSlots';
  slots.innerHTML='<div class="miniHead"><span>Slots open</span><strong>—</strong></div><div class="miniRail" aria-hidden="true"><i></i></div><small class="unlockClock"></small>';
  card.append(slots,progress);
- const command='npm run mainnet -- mine --asset '+asset.symbol;
+ const command='npm run mainnet -- mine '+(asset.paidMining?'--paid-asset ':'--asset ')+asset.symbol;
  const code=document.createElement('code');code.textContent=command;card.append(code);
  const actions=document.createElement('div');actions.className='assetCopyActions';
  for(const [label,kind,value] of [['Copy contract','Contract address',address],['Copy mining command','Mining command',command]]){
@@ -257,7 +265,7 @@ function updateMiningCard(card,asset,timestamp){
  if(!Number.isInteger(asset.claims)||!Number.isInteger(asset.redeemedLots)||!asset.unitsPerLot||!asset.start){
   status.textContent='Awaiting index';return;
  }
- const cap=9344,unlocked=Math.min(cap,128*(1+Math.floor((timestamp-asset.start)/900)));
+ const interval=asset.interval||900,cap=9344,unlocked=Math.min(cap,128*(1+Math.floor((timestamp-asset.start)/interval)));
  const slots=card.querySelector('.miniSlots');
  slots.querySelector('strong').textContent=number(unlocked)+' / '+number(cap)+' · '+(100*unlocked/cap).toFixed(1)+'%';
  slots.querySelector('i').style.transform='scaleX('+unlocked/cap+')';
@@ -266,7 +274,7 @@ function updateMiningCard(card,asset,timestamp){
   delete clock.dataset.nextUnlock;
   clock.textContent='All slots unlocked';
  }else{
-  clock.dataset.nextUnlock=String(Number(asset.start)+(unlocked/128)*900);
+  clock.dataset.nextUnlock=String(Number(asset.start)+(unlocked/128)*interval);
   updateUnlockClock(clock,Math.floor(Date.now()/1000));
  }
  const claimed=asset.claims,redeemed=asset.redeemedLots,available=unlocked-claimed;

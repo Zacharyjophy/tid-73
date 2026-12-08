@@ -9,7 +9,8 @@ import {recoverSaved,recoverOnChain} from './recovery.mjs';
 const REGISTRY = '0x2aBa65ce5616d979E336C2b910617c4c74692db9';
 const args=process.argv.slice(2);
 let symbol=process.env.TID_SYMBOL || 'TIDE';
-const selector=args.indexOf('--asset');
+const paidMining=args.includes('--paid-asset');
+const selector=args.indexOf(paidMining?'--paid-asset':'--asset');
 if(selector>=0){
     if(!['status','mine','recover','redeem'].includes(args[0]) || selector!==args.length-2 || !/^(?:[A-Z]{3,8}|[0-9]{2,8})$/.test(args[selector+1])) throw Error('Use --asset followed by a registered ticker.');
     symbol=args[selector+1];
@@ -81,17 +82,19 @@ async function run() {
     const provider = new E.JsonRpcProvider(process.env.TID_RPC_URL || 'https://ethereum-rpc.publicnode.com');
     try {
         if ((await provider.getNetwork()).chainId !== 1n) throw Error('Ethereum mainnet required.');
-        const registry = new E.Contract(/^[0-9]+$/.test(symbol)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':REGISTRY, factory.abi, provider);
+        const registry = new E.Contract(paidMining?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':/^[0-9]+$/.test(symbol)?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':REGISTRY, factory.abi, provider);
         const registered=await registry.asset(symbol);
         if(registered===E.ZeroAddress || (symbol==='TIDE' && registered!==tokenAddress)) throw Error('Unknown official asset.');
         tokenAddress=registered;
         const asset = new E.Contract(tokenAddress, artifact.abi, provider);
         const [block,start,base,slope,price] = await Promise.all([provider.getBlock('latest'),asset.start(),asset.baseWork(),asset.slope(),asset.mintPrice()]);
         if (base !== 2n**36n || slope !== 2n**28n) throw Error('Unexpected mining parameters.');
-        const unlocked = Math.min(9344,128*(1+Math.floor((block.timestamp-Number(start))/900)));
+        const interval=paidMining?Number(await asset.unlockInterval()):900;
+        if(![300,900].includes(interval))throw Error('Unknown release interval.');
+        const unlocked = Math.min(9344,128*(1+Math.floor((block.timestamp-Number(start))/interval)));
         console.log('Ethereum mainnet |', symbol, tokenAddress, '| Claim price (ETH):', E.formatEther(price), '| Unlocked slots:', unlocked);
         if (action === 'status') return;
-        if((action==='mine' || action==='recover') && price>E.parseEther(process.env.TID_MAX_CLAIM_ETH||'0')) throw Error('Set TID_MAX_CLAIM_ETH to authorize this asset claim price.');
+        if((action==='mine' || action==='recover') && price>E.parseEther(process.env.TID_MAX_CLAIM_ETH||(paidMining?'0.00073':'0'))) throw Error('Set TID_MAX_CLAIM_ETH to authorize this asset claim price.');
         if (!fs.existsSync(keystore)) throw Error('Create a mining wallet first or set TID_KEYSTORE to an Ethereum V3 keystore.');
         if (slotArg !== undefined && (!/^\d+$/.test(slotArg) || Number(slotArg)>=unlocked)) throw Error('Choose an unlocked slot.');
         if (action === 'redeem' && slotArg === undefined) throw Error('Specify the claimed slot.');
@@ -159,7 +162,9 @@ async function run() {
         // then use estimateGas for the actual transaction once the nonces are known.
         const fee=(await provider.getFeeData()).maxFeePerGas;
         const openingGas=needsOpen ? (await c.open.estimateGas(tide))*12n/10n : 0n;
-        const reserve=price+(150000n+1150000n+openingGas)*fee;
+        const count=paidMining?await new E.Contract(tokenAddress,['function claims() view returns(uint32)'],provider).claims():0n;
+        const claimGas=(count+1n)%128n===0n?8000000n:150000n;
+        const reserve=price+(claimGas+1150000n+openingGas)*fee;
         const balance=await provider.getBalance(wallet.address,'pending');
         console.log('Estimated ETH budget for claim, automatic redemption and any tide opening:',E.formatEther(reserve));
         if(balance<reserve)throw Error('Fund '+wallet.address+' before mining. Available ETH: '+E.formatEther(balance));
