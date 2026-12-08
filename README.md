@@ -2,6 +2,15 @@
 
 Mine locally, trade an unredeemed lot, or redeem it into TIDE. This repository runs a local Ethereum test network.
 
+## Ethereum mainnet
+
+| Contract | Address |
+| --- | --- |
+| TID-73 registry | [0xf8299a9F51F2BfC2BA18a171fdF1D52AF562275B](https://etherscan.io/address/0xf8299a9F51F2BfC2BA18a171fdF1D52AF562275B) |
+| TIDE asset and marketplace | [0x9A18B5DfCA3053180a58DEe05Eb1aDd0Ced3D1AD](https://etherscan.io/address/0x9A18B5DfCA3053180a58DEe05Eb1aDd0Ced3D1AD) |
+
+The [deployment transaction](https://etherscan.io/tx/0x1b2691c0ea6813fd2712792914660a0a4025d23f1c7603d9745339ca52b42915) created both contracts in Ethereum block 26584107. The quick start below launches a separate local network using test ETH. Its CLI and web interface currently target that local network.
+
 ## Repository guide
 
 | Component | Source |
