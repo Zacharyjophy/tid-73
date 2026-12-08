@@ -2,18 +2,18 @@
 
 Mine locally, trade an unredeemed lot, or redeem it into TIDE. This repository runs a local Ethereum test network.
 
-## Difficulty revision (candidate)
+## Ethereum mainnet
 
-This branch proposes a new deployment with 1/16 of the original work at each slot. The addresses below run the original difficulty.
-
-## Existing Ethereum mainnet deployment
-
-| Contract | Address |
+| Contract | Current official address |
 | --- | --- |
-| TID-73 registry | [0xf8299a9F51F2BfC2BA18a171fdF1D52AF562275B](https://etherscan.io/address/0xf8299a9F51F2BfC2BA18a171fdF1D52AF562275B) |
-| TIDE asset and marketplace | [0x9A18B5DfCA3053180a58DEe05Eb1aDd0Ced3D1AD](https://etherscan.io/address/0x9A18B5DfCA3053180a58DEe05Eb1aDd0Ced3D1AD) |
+| TID-73 registry | [0x333Adc7F0C8381CD53F4d91BFD1194796429f092](https://etherscan.io/address/0x333Adc7F0C8381CD53F4d91BFD1194796429f092) |
+| TIDE asset and marketplace | [0x55717937133bae351d2b8FfD632c0b2C3eeEa548](https://etherscan.io/address/0x55717937133bae351d2b8FfD632c0b2C3eeEa548) |
 
-The [deployment transaction](https://etherscan.io/tx/0x1b2691c0ea6813fd2712792914660a0a4025d23f1c7603d9745339ca52b42915) created both contracts in Ethereum block 26584107. The quick start below launches a separate local network using test ETH. Its CLI and web interface currently target that local network.
+The [deployment transaction](https://etherscan.io/tx/0xa265e15f8ef998feee8e40a68a5a404f14a988c587f2bfc561a80fc4502e8241) created both contracts at block 26584181. Work per stage starts at 2^36 and increases by 2^28 per slot. The CLI quick start below uses a local network and test ETH.
+
+### Previous deployment
+
+The [original registry](https://etherscan.io/address/0xf8299a9F51F2BfC2BA18a171fdF1D52AF562275B) and [original TIDE](https://etherscan.io/address/0x9A18B5DfCA3053180a58DEe05Eb1aDd0Ced3D1AD) remain accessible. Balances, lot keys and listings are specific to each deployment. There is no automatic migration.
 
 ## Repository guide
 
