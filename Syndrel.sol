@@ -6,6 +6,15 @@ interface IExecutionEvidence {
 }
 
 contract Syndrel {
+    uint16 public constant MARKET_FEE_BPS = 200;
+    address public immutable treasury;
+    event MarketPayment(address indexed seller,address indexed treasury,uint256 gross,uint256 fee);
+    function creditSale(address seller,uint256 gross) internal {
+        uint256 fee=gross*MARKET_FEE_BPS/10000;
+        credit[seller]+=gross-fee;
+        credit[treasury]+=fee;
+        emit MarketPayment(seller,treasury,gross,fee);
+    }
     uint32 public constant CAP = 9344;
     uint32 public constant PER_TIDE = 128;
     uint64 public immutable start;
@@ -24,7 +33,8 @@ contract Syndrel {
     event Offer(uint32 indexed slot,uint64 seq,uint128 price,address payout,uint64 expiry);
     event Trade(uint32 indexed slot,uint64 seq,bytes32 buyer,uint128 price);
 
-    constructor(uint64 base,uint64 increment,IExecutionEvidence verifier){
+    constructor(uint64 base,uint64 increment,IExecutionEvidence verifier,address fund){
+        require(fund!=address(0));treasury=fund;
         require(base>1 && increment>0 && uint256(base)+uint256(increment)*(CAP-1)<2**56);
         if(block.chainid!=31337) require(address(verifier).code.length>0 && base==2**40 && increment==2**32);
         baseWork=base; slope=increment; gate=verifier; start=uint64(block.timestamp);
@@ -96,7 +106,7 @@ contract Syndrel {
         require(sequence[slot]==expected && o.price>0 && msg.value==o.price && block.timestamp<o.expiry);
         require(buyer!=0 && !usedRoot[slot][buyer]);
         delete offers[slot]; usedRoot[slot][buyer]=true; owner[slot]=buyer; sequence[slot]++;
-        credit[o.payout]+=msg.value;
+        creditSale(o.payout,msg.value);
         emit Trade(slot,sequence[slot],buyer,o.price);
     }
     function withdraw() external {

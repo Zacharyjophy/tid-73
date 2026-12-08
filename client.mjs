@@ -5,7 +5,7 @@ import {artifact,factory,key,sign} from './protocol.mjs';
 const [op,ids,arg]=process.argv.slice(2);
 const p=new E.JsonRpcProvider('http://127.0.0.1:18546'),s=await p.getSigner(op==='buy'||op==='fill'?1:0);
 if((await p.getNetwork()).chainId!==31337n)throw Error('Local laboratory only');
-const deployment=JSON.parse(fs.readFileSync('.lab/deployment-terminal.json'));
+const deployment=JSON.parse(fs.readFileSync('.lab/deployment-market200.json'));
 const registry=new E.Contract(deployment.registry,factory.abi,s);
 if(op==='issue'){await(await registry.issuePaid(ids,BigInt(arg),BigInt(process.argv[5]||'0'))).wait();console.log(await registry.asset(ids));await p.destroy();process.exit(0)}
 const token=await registry.asset(process.env.TID_ASSET||'TIDE');

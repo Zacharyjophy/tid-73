@@ -9,11 +9,11 @@ fs.mkdirSync(".lab",{recursive:true});
 const rpc=ganache.server({wallet:{deterministic:true},chain:{chainId:31337},logging:{quiet:true},database:{dbPath:'.lab/chain-v2'}});
 await rpc.listen(18546,'127.0.0.1');
 const p=new E.JsonRpcProvider('http://127.0.0.1:18546'),s=await p.getSigner();
-const path='.lab/deployment-terminal.json';
+const path='.lab/deployment-market200.json';
 let c;
 if(fs.existsSync(path)) c=new E.Contract(JSON.parse(fs.readFileSync(path)).address,artifact.abi,s);
 else{
- const reg=await new E.ContractFactory(factory.abi,factory.evm.bytecode.object,s).deploy(65536,256,E.ZeroAddress);
+ const reg=await new E.ContractFactory(factory.abi,factory.evm.bytecode.object,s).deploy(65536,256,E.ZeroAddress,await (await p.getSigner(2)).getAddress());
  await reg.waitForDeployment();c=new E.Contract(await reg.asset('TIDE'),artifact.abi,s);
  fs.writeFileSync(path,JSON.stringify({address:c.target,registry:reg.target}));await(await c.open(0)).wait();
 }

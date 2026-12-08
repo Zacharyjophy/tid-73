@@ -22,3 +22,4 @@ Use node client.mjs redeem SLOT ADDRESS to redeem a whole lot to an Ethereum wal
 
 Run python test_transfer.py in the GPU-enabled Python environment to test transfers, grouped sales, cancellations, sweeps and ETH withdrawals on an isolated EVM.
 Home detects local OpenCL GPUs. With automatic selection enabled, starting the miner keeps it running across batches until Stop is pressed. Closing the tab does not stop the local service. Reopen Home to stop it. Use manual selection for a single batch.
+The buyer pays the listed price plus network gas. At a price of 0.015 ETH, the seller can withdraw 0.0147 ETH and the treasury can withdraw 0.0003 ETH. A sweep uses the same calculation for each filled order.

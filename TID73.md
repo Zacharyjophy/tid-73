@@ -12,3 +12,4 @@ Lamport one-time signatures authorize lot listings, cancellations and redemption
 Anyone can register an unused three-to-eight-letter uppercase ticker. The issuer sets units per lot and an optional mint price. For paid mints, the treasury receives floor(priceWei/20); the issuer receives the remainder. Network gas is separate. TIDE has zero mint price. A local deployment has no shared mainnet season.
 
 Reference: https://www.rfc-editor.org/rfc/rfc8554.html
+Both lot purchases and redeemed-token sales charge 2% of the posted ETH price. Each fill credits the treasury with floor(priceWei / 50) and credits the remainder to the seller. Sweeps apply this rule per order. The registry sets the treasury at deployment.

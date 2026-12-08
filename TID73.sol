@@ -8,7 +8,7 @@ contract TIDAsset is Syndrel {
     uint64 public immutable unitsPerLot;
     uint128 public immutable mintPrice;
     address public immutable issuer;
-    address public immutable treasury;
+
     event MintPayment(address indexed payer,uint256 total,uint256 protocolShare);
     function collectMintPrice() internal override {
         require(msg.value==mintPrice);
@@ -25,7 +25,7 @@ contract TIDAsset is Syndrel {
     event Redeemed(uint32 indexed slot,address indexed recipient,uint64 units);
 
     constructor(string memory ticker,uint64 reward,uint64 base,uint64 step,IExecutionEvidence v,uint128 price,address publisher,address fund)
-        Syndrel(base,step,v) { symbol=ticker;unitsPerLot=reward;mintPrice=price;issuer=publisher;treasury=fund; }
+        Syndrel(base,step,v,fund) { symbol=ticker;unitsPerLot=reward;mintPrice=price;issuer=publisher; }
     function name() external view returns(string memory){return symbol;}
     function maxSupply() external view returns(uint256){return uint256(CAP)*unitsPerLot;}
     function redeemMessage(uint32 slot,address to) public view returns(bytes32){
@@ -77,7 +77,7 @@ contract TIDAsset is Syndrel {
     function settle(uint256 id) private {
         Sale memory offer=sales[id];
         require(offer.seller!=address(0));
-        delete sales[id];credit[offer.seller]+=offer.price;
+        delete sales[id];creditSale(offer.seller,offer.price);
         move(address(this),msg.sender,offer.amount);
         emit Closed(id,msg.sender);
     }
@@ -99,7 +99,7 @@ contract TID73 {
     uint64 public immutable step;
     IExecutionEvidence public immutable gate;
     event Issued(string ticker,address indexed token,address indexed issuer,uint64 unitsPerLot);
-    constructor(uint64 b,uint64 s,IExecutionEvidence g){treasury=msg.sender;base=b;step=s;gate=g;issue("TIDE",1000);}
+    constructor(uint64 b,uint64 s,IExecutionEvidence g,address fund){require(fund!=address(0));treasury=fund;base=b;step=s;gate=g;issue("TIDE",1000);}
     function issue(string memory ticker,uint64 reward) public returns(address token){
         return issuePaid(ticker,reward,0);
     }

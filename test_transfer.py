@@ -26,7 +26,7 @@ class AssetFlow(unittest.TestCase):
             ret=json.load(urllib.request.urlopen(req))
             if "error" in ret: raise RuntimeError(ret["error"])
             return ret["result"]
-        alice,bob,*_=rpc("eth_accounts",[])
+        alice,bob,fund,*_=rpc("eth_accounts",[])
         def call(sig,args=b"",sender=alice,write=False,value=0):
             selector=rpc("web3_sha3",["0x"+sig.encode().hex()])[:10]
             tx=dict(to=config["address"],data=selector+args.hex(),value=hex(value))
@@ -66,7 +66,8 @@ class AssetFlow(unittest.TestCase):
         self.assertEqual(call("fill(uint256)",word(2),bob,True,price),1)
         self.assertEqual(call("fill(uint256)",word(2),bob,True,price),0)
         self.assertEqual((bal(alice),bal(bob)),(500,500))
-        self.assertEqual(call("credit(address)",address_word(alice)),price)
+        self.assertEqual(call("credit(address)",address_word(alice)),price-price//50)
+        self.assertEqual(call("credit(address)",address_word(fund)),price//50)
         self.assertEqual(call("withdraw()",write=True),1)
         self.assertEqual(call("credit(address)",address_word(alice)),0)
 
@@ -83,7 +84,8 @@ class AssetFlow(unittest.TestCase):
             self.assertEqual(bal(bob),before)
             self.assertEqual(sweep(ids,price*count),1)
             self.assertEqual(bal(bob),before+2*count)
-            self.assertEqual(call("credit(address)",address_word(alice)),price*count)
+            self.assertEqual(call("credit(address)",address_word(alice)),(price-price//50)*count)
+            self.assertEqual(call("credit(address)",address_word(fund)),(price//50)*(1+sum(k for k in (50,100) if k<=count)))
             self.assertEqual(call("withdraw()",write=True),1)
         self.assertEqual(call("postGroups(uint128,uint128,uint8)",word(1)+word(1)+word(101),write=True),0)
 
