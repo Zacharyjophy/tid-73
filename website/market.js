@@ -166,6 +166,29 @@
    await reconcile();
   }catch{el('marketSync').textContent='Update delayed · retrying'}finally{loading=false}
  }
+ function reviewTrade(summary,purchase){
+  const dialog=el('tradeReview');
+  el('reviewTitle').textContent=purchase?'Review purchase':'Review transaction';
+  el('reviewDescription').textContent=purchase?fmt(purchase.units)+' '+symbol()+' · '+purchase.ids.length+(purchase.ids.length===1?' group':' groups'):summary;
+  el('reviewAmounts').hidden=!purchase;
+  if(purchase){
+   el('reviewTotal').textContent=eth(purchase.sum+purchase.fee)+' ETH';
+   el('reviewBase').textContent=eth(purchase.sum)+' ETH';
+   el('reviewFee').textContent=eth(purchase.fee)+' ETH';
+   el('reviewDetails').open=false;
+   el('reviewIds').textContent=purchase.ids.map(id=>'#'+id).join(', ');
+  }
+  dialog.returnValue='';
+  dialog.showModal();
+  const dismiss=()=>{if(dialog.open)dialog.close('cancel')};
+  window.addEventListener('hashchange',dismiss);
+  window.addEventListener('tid-wallet-change',dismiss);
+  return new Promise(resolve=>dialog.addEventListener('close',()=>{
+   window.removeEventListener('hashchange',dismiss);
+   window.removeEventListener('tid-wallet-change',dismiss);
+   resolve(dialog.returnValue==='proceed');
+  },{once:true}));
+ }
  async function transact(prepare){
   if(working)return;working=true;render();
   let submitted=false,originalHash,originalIds=[];
@@ -174,8 +197,8 @@
    const a=assetContract(),addr=account,token=selected;
    const reg=new ethers.Contract(snapshot.assets[token].standardMining?(snapshot.assets[token].standardRegistry==='0xdd46b5667547c275fd509da89c0a27125bd58f32'?'0xdd46B5667547c275Fd509Da89C0A27125BD58f32':'0x1a48ffCc86680f535B8062B01BaE149B94444fd2'):snapshot.assets[token].paidMining?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':/^[0-9]+$/.test(symbol())?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':registry,['function asset(string) view returns(address)'],a.runner.provider);
    if((await reg.asset(symbol())).toLowerCase()!==token)throw Error('Registry address mismatch. Refresh the market.');
-   const {summary,method,args,ids=[]}=prepare(a);
-   if(!confirm(summary+'\nNetwork gas is additional. Continue?')){status('Review cancelled.');return}
+   const {summary,purchase,method,args,ids=[]}=prepare(a);
+   if(!await reviewTrade(summary,purchase)){status('Review cancelled.');return}
    status('Checking the order against Ethereum…');
    await method.staticCall(...args);
    if(contract?.runner!==a.runner||account!==addr||selected!==token)throw Error('Wallet or market changed. Review again.');
@@ -208,8 +231,7 @@
    if(rows.some(o=>o.seller===account.toLowerCase()))throw Error('Your own groups cannot be included.');
    const ids=rows.map(o=>o.id),sum=rows.reduce((v,o)=>v+BigInt(o.wei),0n),fee=rows.reduce((v,o)=>v+BigInt(o.wei)/50n,0n);
    const units=rows.reduce((v,o)=>v+BigInt(o.amount),0n);
-   return {summary:'Buy '+fmt(units)+' '+symbol()+' in '+ids.length+' groups for '+eth(sum+fee)+' ETH including '+eth(fee)+' ETH buyer fee.\nGroups: '+ids.join(', '),
-    method:a.sweep,args:[ids,{value:sum+fee}],ids};
+   return {purchase:{units,sum,fee,ids},method:a.sweep,args:[ids,{value:sum+fee}],ids};
   });
  }
  el('sweepBtn').onclick=async()=>{

@@ -124,3 +124,13 @@ section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
 .paidPoolDetails summary{cursor:pointer;color:#c1e7d1;font-weight:600}
 .paidPoolDetails dt{font-weight:600;margin-top:.8rem}
 .paidPoolDetails dd{margin:.15rem 0;color:var(--muted);max-width:72ch}
+
+#tradeReview{box-sizing:border-box;width:min(27rem,calc(100% - 2rem));max-height:90dvh;overflow:auto;margin:auto;padding:clamp(20px,5vw,32px);color:#ecf0ed;background:#111613;border:1px solid #465149;border-radius:16px}
+#tradeReview::backdrop{background:rgb(0 0 0 / .7)}
+#tradeReview form{display:block;margin:0;padding:0;background:none;border:0}
+#tradeReview h2{margin:0;font-size:1.4rem}#reviewDescription{margin:8px 0 20px;color:#bcc8bf}
+#reviewAmounts{border-block:1px solid #39423b;padding:16px 0}
+#reviewTotal{display:block;font-size:clamp(1.3rem,5vw,1.85rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#reviewAmounts dl{display:grid;grid-template-columns:auto 1fr;gap:6px;margin:16px 0;font-size:.88rem}#reviewAmounts dd{text-align:right;margin:0}
+#reviewDetails summary{cursor:pointer;color:#b6d9be}#reviewIds{max-height:7rem;overflow:auto;font-size:.84rem;line-height:1.6}
+.reviewGas{color:#bac4bc;font-size:.86rem}.reviewActions{display:flex;gap:10px;justify-content:flex-end}.reviewActions button{min-height:44px}
