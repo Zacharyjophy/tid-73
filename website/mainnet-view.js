@@ -43,3 +43,36 @@ function countdown(){
  document.querySelector('#nextTide').textContent=number(unlocked-claims)+' open slots · '+(unlocked===9344?'All tides unlocked':remain?'Next tide in '+Math.floor(remain/60)+'m '+String(remain%60).padStart(2,'0')+'s':'Awaiting next indexed block');
 }
 setInterval(countdown,1000);
+
+let lookupVersion=0;
+async function lookupAddress(){
+ const version=++lookupVersion;
+ const address=holderSearch.value.trim(),result=document.querySelector('#lookupResult');
+ result.textContent='';
+ if(!/^0x[0-9a-f]{40}$/i.test(address))return;
+ result.textContent='Reading balance…';
+ try{
+  const response=await fetch('/api/balance/'+address.toLowerCase(),{cache:'no-store'});
+  if(!response.ok)throw Error();
+  const data=await response.json();
+  if(version===lookupVersion)result.textContent=BigInt(data.balance).toLocaleString('en-US')+' TIDE · Block '+number(data.block);
+ }catch{if(version===lookupVersion)result.textContent='Balance lookup unavailable. Try again.'}
+}
+holderSearch.addEventListener('input',lookupAddress);
+const planner=document.querySelector('#assetPlan');
+planner.elements.mode.onchange=()=>{
+ const live=planner.elements.mode.value==='live';
+ planner.querySelector('fieldset').hidden=live;planner.querySelector('fieldset').disabled=live;
+ document.querySelector('#planResult').textContent='Preview your updated schedule.';
+};
+planner.onsubmit=e=>{
+ e.preventDefault();
+ const fields=new FormData(e.target),out=document.querySelector('#planResult');
+ try{
+  const ticker=fields.get('ticker'),units=BigInt(fields.get('units')),price=ethers.parseEther(fields.get('price'));
+  if(units<1n||units>=2n**64n||price<0n||price>=2n**128n)throw Error('Value outside the registry limits.');
+  const draft=fields.get('mode')==='draft',cap=draft?BigInt(fields.get('cap')):9344n,batch=draft?BigInt(fields.get('batch')):128n,minutes=draft?BigInt(fields.get('minutes')):15n;
+  if(batch>cap){out.textContent='Lots per unlock must fit within total lots.';return}
+  out.textContent=(draft?'Design only · ':'')+(cap*units).toLocaleString('en-US')+' '+ticker+' maximum · '+units.toLocaleString('en-US')+' per lot · '+ethers.formatEther(price)+' ETH per claim · final unlock '+(((cap-1n)/batch)*minutes).toLocaleString('en-US')+' minutes after launch.';
+ }catch(e){out.textContent='Check the lot reward and ETH price.'}
+};

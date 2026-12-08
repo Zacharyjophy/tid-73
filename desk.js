@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),note=s=>$('#notice').textContent=s;
 const abi=['function balanceOf(address) view returns(uint256)','function credit(address) view returns(uint256)','function withdraw()','function transfer(address,uint256) returns(bool)','function postGroups(uint128,uint128,uint8)','function cancelSale(uint256)','function sweep(uint256[]) payable'];
 let state,account,contract,busy=false;
 function route(){
- const page=(publicSite?['market','docs','holders']:['market','docs']).includes(location.hash.slice(1))?location.hash.slice(1):'home';
+ const page=(publicSite?['market','docs','holders','launchpad']:['market','docs']).includes(location.hash.slice(1))?location.hash.slice(1):'home';
  document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==page);
  document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);
 }
@@ -33,14 +33,46 @@ async function refresh(){
  const lotsChanged=JSON.stringify([data.localLots,data.offers])!==JSON.stringify([state?.localLots,state?.offers]);
  if(!publicSite && !state && data.nextSlot<data.unlocked){$('#slotids').value=data.nextSlot;$('#cmd').textContent='node client.mjs mine '+data.nextSlot}
  state=data;if(publicSite)renderPublic(state);else if(lotsChanged)renderLots();if(changed)renderOrders();$('#slots').textContent=fmt(state.unlocked);$('#minted').textContent=fmt(state.minted);const n=state.unlocked/128;$('#tide').textContent='Tide '+n+' / 73 · 128 lots per tide';[...stripes.children].forEach((el,i)=>el.classList.toggle('open',i<n));
- if(contract){const [b,c]=await Promise.all([contract.balanceOf(account),contract.credit(account)]);$('#balance').textContent=fmt(b);$('#credit').textContent=ethers.formatEther(c)}
+ if(contract)await walletBalances();
 }
-async function connect(){if(!window.ethereum)throw Error('No Ethereum wallet detected. Open this page in a wallet-enabled browser.');
- const p=new ethers.BrowserProvider(window.ethereum);await p.send('eth_requestAccounts',[]);if((await p.getNetwork()).chainId!==(publicSite?1n:31337n))throw Error(publicSite?'Switch to Ethereum mainnet.':'Switch to local chain 31337.');await refresh();
- if(publicSite && state.token!=='0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f')throw Error('Mainnet contract mismatch.');
- if(await p.getCode(state.token)==='0x')throw Error('Contract missing on the connected RPC.');const signer=await p.getSigner();account=await signer.getAddress();contract=new ethers.Contract(state.token,abi,signer);$('#connect').textContent=account.slice(0,6)+'…'+account.slice(-4);renderOrders();await refresh()}
+let walletVersion=0;
+const walletButton=$('#connect');
+function walletLabel(amount){
+ walletButton.textContent=account.slice(0,6)+'…'+account.slice(-4)+' · '+amount+' TIDE';
+}
+async function walletBalances(){
+ const current=contract;
+ try{
+  const [b,c]=await Promise.all([current.balanceOf(account),current.credit(account)]);
+  if(contract!==current)return;
+  $('#balance').textContent=fmt(b);$('#credit').textContent=ethers.formatEther(c);walletLabel(fmt(b));
+ }catch(e){if(contract===current){walletLabel('—');$('#balance').textContent='—';$('#credit').textContent='—';note('Wallet balance unavailable. Retrying…')}}
+}
+async function connect(interactive=true){
+ const version=++walletVersion,provider=window.ethereum;
+ account=null;contract=null;walletButton.title='';$('#balance').textContent='—';$('#credit').textContent='—';
+ walletButton.disabled=true;walletButton.textContent=interactive?'Connecting…':'Connect wallet';
+ try{
+  if(!provider){if(interactive)throw Error('Open this page in an Ethereum wallet browser.');return}
+  const accounts=await provider.request({method:interactive?'eth_requestAccounts':'eth_accounts'});
+  if(version!==walletVersion||!accounts.length)return;
+  const p=new ethers.BrowserProvider(provider);
+  if((await p.getNetwork()).chainId!==(publicSite?1n:31337n))throw Error(publicSite?'Switch to Ethereum mainnet':'Switch to local chain 31337');
+  if(version!==walletVersion)return;
+  if(!publicSite&&!state)await refresh();
+  const token=publicSite?'0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f':state.token;
+  if(await p.getCode(token)==='0x')throw Error('Contract unavailable on this network');
+  const signer=await p.getSigner(accounts[0]);
+  if(version!==walletVersion)return;
+  account=accounts[0];contract=new ethers.Contract(token,abi,signer);
+  walletLabel('…');walletButton.title=account;await walletBalances();
+ }catch(e){if(version===walletVersion){walletButton.title=e.shortMessage||e.message;walletButton.textContent=e.code===4001?'Connect wallet':walletButton.title;note(walletButton.title)}throw e}
+ finally{if(version===walletVersion){walletButton.disabled=false;if(!account&&!walletButton.title)walletButton.textContent='Connect wallet';if(state)renderOrders()}}
+}
 async function act(plan){if(busy)return;busy=true;try{if(!contract)await connect();const [summary,send]=plan();if(!confirm(summary+'\nNetwork gas is additional. Submit?'))return;const tx=await send();note('Submitted · '+tx.hash);await tx.wait();note('Confirmed · '+tx.hash);await refresh()}catch(e){note(e.shortMessage||e.message)}finally{busy=false}}
-$('#connect').onclick=()=>connect().catch(e=>note(e.message));for(const ev of ['accountsChanged','chainChanged'])window.ethereum?.on?.(ev,()=>location.reload());
+walletButton.onclick=()=>{if(account&&publicSite){location.hash='holders';holderSearch.value=account;holderSearch.dispatchEvent(new Event('input'));return}connect().catch(()=>{})};
+for(const ev of ['accountsChanged','chainChanged'])window.ethereum?.on?.(ev,()=>connect(false).catch(()=>{}));
+if(publicSite)connect(false).catch(()=>{});
 function purchase(rows){const subtotal=rows.reduce((n,r)=>n+ethers.parseEther(r.price),0n),fee=rows.reduce((n,r)=>n+ethers.parseEther(r.price)/50n,0n),total=subtotal+fee,units=rows.reduce((n,r)=>n+BigInt(r.amount),0n),ids=rows.map(r=>r.id);return ['Buy '+ids.length+' groups for '+fmt(units)+' TIDE, total '+ethers.formatEther(total)+' ETH including '+ethers.formatEther(fee)+' ETH buyer fee. Gas is separate. Orders: '+ids.join(', '),()=>contract.sweep(ids,{value:total})]}
 $('#sweepBtn').onclick=()=>act(()=>{const n=Number($('#sweepN').value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Choose between 1 and 100 groups.');const rows=state.sales.filter(o=>o.seller.toLowerCase()!==account.toLowerCase()).sort(rank).slice(0,n);if(rows.length!==n)throw Error('Available groups: '+rows.length+'. Choose a smaller sweep.');return purchase(rows)});
 $('#send').onsubmit=e=>{e.preventDefault();act(()=>{const f=new FormData(e.target),to=ethers.getAddress(f.get('to')),n=BigInt(f.get('qty'));if(to===ethers.ZeroAddress||n<=0n)throw Error('Invalid recipient or quantity.');return ['Send to '+to+'　'+fmt(n)+' TIDE',()=>contract.transfer(to,n)]})};
