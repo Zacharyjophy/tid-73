@@ -112,3 +112,6 @@ section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
 .modeChoice strong,.modeChoice small{display:block}.modeChoice strong{color:#eee}
 #modeDetails{margin:12px 0 0;font-size:.86rem}
 @media(max-width:720px){.modeChoice{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#fixedClaimFee{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}
+#fixedClaimFee span{color:var(--muted);font-size:.82rem}
+#fixedClaimFee strong{display:block;margin-top:5px;font:500 1rem var(--mono)}

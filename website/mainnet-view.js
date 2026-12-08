@@ -85,12 +85,11 @@ async function lookupAddress(){
 }
 holderSearch.addEventListener('input',lookupAddress);
 const planner=document.querySelector('#assetPlan');
+function fixedClaimFee(mode){return mode.startsWith('batch')?'0.00073':'0'}
 function updateLaunchMode(){
  const mode=planner.elements.mode.value,live=mode!=='draft',paid=mode.startsWith('batch');
- const price=planner.elements.price;
- if(!price.readOnly)price.dataset.previous=price.value;
- price.value=paid?'0.00073':live?'0':price.dataset.previous||'0';
- price.readOnly=live;
+ document.querySelector('#fixedClaimFee').hidden=!live;
+ document.querySelector('#fixedClaimValue').textContent=fixedClaimFee(mode)+' ETH';
  document.querySelector('#launchPayment').textContent=paid?'0.01 ETH':live?'7.3 ETH':'Draft only';
  document.querySelector('#selectedSchedule').textContent=live?'128 lots / '+(mode==='batch5'?5:15)+' min':'Custom draft';
  document.querySelector('#customPlan').hidden=live;document.querySelector('#customPlan').disabled=live;
@@ -108,7 +107,7 @@ planner.onsubmit=e=>{
  e.preventDefault();
  const fields=new FormData(e.target),out=document.querySelector('#planResult');
  try{
-  const ticker=fields.get('ticker'),units=BigInt(fields.get('units')),price=ethers.parseEther(fields.get('price'));
+  const ticker=fields.get('ticker'),units=BigInt(fields.get('units')),price=ethers.parseEther(fields.get('mode')==='draft'?fields.get('draftPrice'):fixedClaimFee(fields.get('mode')));
   if(units<1n||units>=2n**64n||price<0n||price>=2n**128n)throw Error('Value outside the registry limits.');
   const draft=fields.get('mode')==='draft',cap=draft?BigInt(fields.get('cap')):9344n,batch=draft?BigInt(fields.get('batch')):128n,minutes=draft?BigInt(fields.get('minutes')):fields.get('mode')==='batch5'?5n:15n;
   if(batch>cap){out.textContent='Lots per unlock must fit within total lots.';return}
