@@ -86,8 +86,14 @@ async function lookupAddress(){
 holderSearch.addEventListener('input',lookupAddress);
 const planner=document.querySelector('#assetPlan');
 function fixedClaimFee(mode){return mode.startsWith('batch')?'0.00073':'0'}
+function paidPoolDetails(){
+ return document.querySelector('#paidPoolDetails').content.cloneNode(true);
+}
+const paidPoolTerms=document.querySelector('#paidPoolTerms');
+paidPoolTerms.append(paidPoolDetails());
 function updateLaunchMode(){
  const mode=planner.elements.mode.value,live=mode!=='draft',paid=mode.startsWith('batch');
+ paidPoolTerms.hidden=!paid;
  document.querySelector('#fixedClaimFee').hidden=!live;
  document.querySelector('#fixedClaimValue').textContent=fixedClaimFee(mode)+' ETH';
  document.querySelector('#launchPayment').textContent=paid?'0.01 ETH':live?'7.3 ETH':'Draft only';
@@ -117,7 +123,7 @@ planner.onsubmit=e=>{
    reviewed={ticker,units,price,paid,interval:Number(minutes)*60};
    issueButton.textContent=paid?'Issue for 0.01 ETH':'Launch with 7.3 ETH';
    if(!paid)out.textContent+=' You pay 7.3 ETH plus network gas. 7.154 ETH stays locked until all 9,344 lots are claimed. 0.146 ETH is the official share. LP positions cannot be withdrawn.';
-   if(paid)out.textContent+=' Successful claims are nonrefundable. 80% funds the asset pool at sellout, 18% funds TIDE liquidity every 128 claims, and 2% funds the shared gas reserve. LP positions are permanently locked.';
+   if(paid)out.textContent+=' Successful claims are nonrefundable. 80% funds the asset pool at sellout, 18% funds TIDE liquidity every 128 claims, and 2% funds the shared gas reserve. The issuer and protocol team cannot remove liquidity or transfer LP positions. The treasury can withdraw the unused gas reserve.';
 
    issueButton.hidden=false;
   }
@@ -273,7 +279,7 @@ function assetCard(address,asset){
   const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.kind=kind;
   button.setAttribute('aria-label',label+' for '+asset.symbol);button.onclick=()=>copyAssetValue(button,value);actions.append(button);
  }
- card.append(actions);return card;
+ card.append(actions);if(asset.paidMining)card.append(paidPoolDetails());return card;
 }
 function updateMiningCard(card,asset,timestamp){
  const box=card.querySelector('.miniMining:not(.miniSlots)'),status=box.querySelector('strong');

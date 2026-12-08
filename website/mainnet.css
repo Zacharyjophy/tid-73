@@ -120,3 +120,7 @@ section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
 
 .mintFeeBadge[data-fee="free"]{color:#a3eac0;background:#142a20;border-color:#426e54}
 .mintFeeBadge[data-fee="paid"]{color:#ffcf88;background:#332518;border-color:#836039}
+.paidPoolDetails{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:.86rem;line-height:1.5}
+.paidPoolDetails summary{cursor:pointer;color:#c1e7d1;font-weight:600}
+.paidPoolDetails dt{font-weight:600;margin-top:.8rem}
+.paidPoolDetails dd{margin:.15rem 0;color:var(--muted);max-width:72ch}
