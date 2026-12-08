@@ -69,7 +69,7 @@ async function run() {
             console.log('Maximum transaction fee:', E.formatEther(cost), 'ETH');
             const tx = await method(...args,{gasLimit:limit,maxFeePerGas:fees.maxFeePerGas,maxPriorityFeePerGas:fees.maxPriorityFeePerGas});
             console.log('Transaction:',tx.hash);
-            await tx.wait();
+            return await tx.wait();
         }
         let slot = Number(slotArg);
         if(action==='mine' && slotArg===undefined){
@@ -83,8 +83,8 @@ async function run() {
         const key=lotKey(wallet,slot);
         const owner=await c.owner(slot);
         console.log('Wallet:',wallet.address,'| Slot:',slot);
-        if(action==='redeem'){
-            if(owner!==key.root) throw Error('This slot is not held by this wallet and key format.');
+        async function redeemClaim(){
+            console.log('Claim confirmed. Redemption pending. To resume: npm run mainnet -- redeem '+slot);
             const [sequence,units,quotedMessage]=await Promise.all([
                 c.sequence(slot), c.unitsPerLot(), c.redeemMessage(slot,wallet.address)
             ]);
@@ -94,10 +94,15 @@ async function run() {
                 ['TID73/REDEEM/1',1,TIDE,slot,sequence,key.root,wallet.address,units]
             ));
             if(message!==quotedMessage) throw Error('Redemption digest mismatch.');
-            await send(c.redeem,[slot,wallet.address,sign(key,message)]);
-            console.log('Redeemed to',wallet.address); return;
+            const receipt=await send(c.redeem,[slot,wallet.address,sign(key,message)]);
+            const minted=receipt.logs.some(log=>log.address.toLowerCase()===TIDE.toLowerCase()
+                && log.fragment?.name==='Transfer' && log.args.from===E.ZeroAddress
+                && log.args.to===wallet.address && log.args.amount===units);
+            if(!minted)throw Error('Redemption receipt is missing the expected token mint: '+receipt.hash);
+            console.log('Confirmed: 1,000 TIDE minted to',wallet.address,'in',receipt.hash);
         }
-        if(owner===key.root){console.log('Claim already confirmed. To redeem: npm run mainnet -- redeem '+slot);return;}
+        if(owner===key.root){await redeemClaim();return;}
+        if(action==='redeem')throw Error('No redeemable lot for this wallet and slot.');
         if(owner!==E.ZeroHash)throw Error('Slot already occupied.');
         const tide=Math.floor(slot/128);
         const needsOpen=await c.anchor(tide)===E.ZeroHash;
@@ -105,9 +110,9 @@ async function run() {
         // then use estimateGas for the actual transaction once the nonces are known.
         const fee=(await provider.getFeeData()).maxFeePerGas;
         const openingGas=needsOpen ? (await c.open.estimateGas(tide))*12n/10n : 0n;
-        const reserve=(150000n+openingGas)*fee;
+        const reserve=(150000n+1150000n+openingGas)*fee;
         const balance=await provider.getBalance(wallet.address,'pending');
-        console.log('Estimated ETH budget for mining transactions:',E.formatEther(reserve));
+        console.log('Estimated ETH budget for claim, automatic redemption and any tide opening:',E.formatEther(reserve));
         if(balance<reserve)throw Error('Fund '+wallet.address+' before mining. Available ETH: '+E.formatEther(balance));
         const proofDir=path.join(os.homedir(),'.tid73','work','1',TIDE,wallet.address);
         fs.mkdirSync(proofDir,{recursive:true,mode:0o700});
@@ -130,7 +135,7 @@ async function run() {
         console.log('Proof saved. Retry this slot with: npm run mainnet -- mine '+slot);
         await send(c.claim,[slot,key.root,proof.nonces]);
         if(await c.owner(slot)!==key.root)throw Error('Could not confirm lot ownership.');
-        console.log('Claim confirmed. To redeem: npm run mainnet -- redeem '+slot);
+        await redeemClaim();
     } finally { await provider.destroy(); }
 }
 run().catch(e=>{console.error(e.shortMessage || e.message);process.exitCode=1});
