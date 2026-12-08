@@ -19,13 +19,11 @@ The earlier low-difficulty [registry](https://etherscan.io/address/0x333Adc7F0C8
 
 The [original registry](https://etherscan.io/address/0xf8299a9F51F2BfC2BA18a171fdF1D52AF562275B) and [original TIDE](https://etherscan.io/address/0x9A18B5DfCA3053180a58DEe05Eb1aDd0Ced3D1AD) remain accessible. Balances, lot keys and listings are specific to each deployment. There is no automatic migration.
 
-## Claim windows
+## Mining admission
 
-The official TIDE client checks confirmed claims before GPU work and again before submission. It allows two per sender in each 15-minute window measured from asset launch. All slot numbers share the same quota. Redemption remains available after the quota is reached. Use one submitting process per wallet. The original TIDE contract does not enforce this client rule; simultaneous submissions, older clients and direct transactions can exceed it.
+A wallet can claim any number of available slots. Each successful claim requires a valid proof for a distinct slot.
 
-[LimitedLaunch.sol](LimitedLaunch.sol) is the registry for future capped launches, pending deployment. Before mining a new asset, call the registry's `activationQuote()` and send native ETH to `activate(asset)` from the mining wallet. The entry fee is one USD per wallet per asset at the Ethereum mainnet Chainlink ETH/USD price. The registry pays the existing treasury, refunds excess ETH in the same transaction, and rejects insufficient payment or a quote older than 65 minutes. Network gas and any issuer-set claim price are additional. A second activation for the same wallet and asset reverts. The miner reads `challenge(slot,root)` from the asset using the activated address. The activation seed is part of the work checked during claim. Multiple GPUs can share a wallet.
-
-Every asset it issues enforces the two-claim window in the claim transaction itself, including when multiple transactions land in one block. Failed claims roll back the count. Quotas are per asset and submitting address; separate addresses have separate quotas. The final unlock does not stop the quota clock.
+[LimitedLaunch.sol](LimitedLaunch.sol) is the registry for future launches, pending deployment. Before mining a new asset, call the registry's `activationQuote()` and send native ETH to `activate(asset)` from the mining wallet. The entry fee is one USD per wallet per asset at the Ethereum mainnet Chainlink ETH/USD price. The registry pays the existing treasury, refunds excess ETH in the same transaction, and rejects insufficient payment or a quote older than 65 minutes. Network gas and any issuer-set claim price are additional. A second activation for the same wallet and asset reverts. The miner reads `challenge(slot,root)` from the asset using the activated address. The activation seed is part of the work checked during claim. Multiple GPUs can share a wallet.
 
 ## Repository guide
 

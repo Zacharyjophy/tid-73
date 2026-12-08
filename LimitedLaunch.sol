@@ -12,12 +12,8 @@ interface IEthUsdFeed {
 }
 
 contract LimitedAsset is TIDAsset {
-    uint8 public constant CLAIM_LIMIT = 2;
-    struct Usage { uint64 window; uint8 claims; }
-    mapping(address => Usage) public usage;
     IMiningAdmission public immutable admission;
     error AdmissionRequired();
-    error ClaimLimitReached(uint256 nextWindowAt);
 
     constructor(string memory ticker, uint64 reward, uint128 price, address publisher, TID73 previous)
         TIDAsset(ticker, reward, previous.base(), previous.step(), price, publisher, previous.treasury()) {
@@ -30,19 +26,6 @@ contract LimitedAsset is TIDAsset {
         return sha256(abi.encode(super.challenge(slot, root), seed));
     }
 
-    function collectMintPrice() internal override {
-        uint64 window = uint64((block.timestamp - start) / 15 minutes);
-        Usage storage entry = usage[msg.sender];
-        if (entry.window != window) {
-            entry.window = window;
-            entry.claims = 0;
-        }
-        if (entry.claims >= CLAIM_LIMIT) {
-            revert ClaimLimitReached(uint256(start) + (uint256(window) + 1) * 15 minutes);
-        }
-        entry.claims++;
-        super.collectMintPrice();
-    }
 }
 
 contract LimitedLaunch {
