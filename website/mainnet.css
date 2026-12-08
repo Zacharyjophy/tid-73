@@ -148,3 +148,6 @@ section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
 .fillPager:not([hidden]){display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:18px}
 .fillPager span{font-variant-numeric:tabular-nums}
 @media(max-width:640px){.fillsTable time{flex-direction:column}.fillsTable td{font-size:.84rem}.fillsTable th{font-size:.76rem}.fillsTable :is(th,td):first-child{width:36%}.fillPager:not([hidden]){justify-content:space-between;gap:4px}}
+
+.marketCounts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 6px;padding:9px 0;border-block:1px solid #343b37}
+.marketCounts>span{display:grid;gap:3px}.marketCounts b{font-variant-numeric:tabular-nums}.marketCounts>span:first-child b{color:#afe4bc}
