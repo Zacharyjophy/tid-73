@@ -44,3 +44,24 @@ header .brand{display:inline-flex;align-items:center;gap:9px}header .brand img{d
 .issuanceKey dt{color:var(--muted);font-size:.8rem}
 .issuanceKey dt::before{display:inline-block;content:"";width:.65rem;height:.65rem;border-radius:2px;margin-right:.45rem}
 .issuanceKey dd{margin:.3rem 0 0 1.1rem;font:500 .9rem var(--mono);font-variant-numeric:tabular-nums}
+section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
+.tradeDesk{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:clamp(14px,2vw,24px)}
+.tradeTools,.tradeTools [role="group"]{display:flex;align-items:center;gap:4px}
+.tradeTools{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}
+.tradeTools button[aria-pressed="false"]{color:var(--muted);background:transparent;border-color:transparent}
+.tradeTools strong{font:600 1rem var(--mono)}
+.tradeDesk form{background:transparent;border:0;padding:14px 0 0;margin:0}
+.tradeDesk form h3{font-size:1rem;margin:0 0 10px}
+.tradeDesk form p{margin:6px 0 12px}
+.tradeDesk form[hidden],#marketStatus:empty{display:none}
+[data-page="market"] .wallet{margin-top:14px;padding:16px 20px}
+[data-page="market"] .wallet strong{font-size:clamp(18px,2vw,26px)}
+[data-page="market"] .assetCards{margin:20px 0}
+.tradeHistory{margin-top:20px}
+@media(min-width:760px){
+.tradeDesk form:not([hidden]){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px 16px;align-items:end}
+.tradeDesk form h3{grid-column:1/-1;margin:0}
+.tradeDesk form label,.tradeDesk form .pair{margin:0}
+.tradeDesk #postSum{grid-row:3;grid-column:1/-1;margin:0}
+.tradeDesk form button{grid-column:3;grid-row:2}
+}

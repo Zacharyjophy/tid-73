@@ -5,6 +5,14 @@
  const closedCards=new Map();
  let snapshot,selected=tide,limit=24,working=false,loading=false,checking=false,seen='',walletSeen='';
  const el=id=>document.getElementById(id);
+ function selectAction(sell){
+  el('post').hidden=!sell;
+  el('send').hidden=sell;
+  el('showSell').setAttribute('aria-pressed',String(sell));
+  el('showTransfer').setAttribute('aria-pressed',String(!sell));
+ }
+ el('showSell').onclick=()=>selectAction(true);
+ el('showTransfer').onclick=()=>selectAction(false);
  const status=msg=>{el('marketStatus').textContent=msg};
  const eth=v=>ethers.formatEther(BigInt(v));
  const symbol=()=>snapshot?.assets[selected]?.symbol||'';
@@ -28,6 +36,7 @@
   if(!snapshot)return;
   const asset=snapshot.assets[selected];
   if(!asset)return;
+  el('tradeSymbol').textContent=asset.symbol;
   const locked=lockSet(),list=listingBook().sort(sortPrice);
   el('assetCards').replaceChildren();
   for(const [address,data] of Object.entries(snapshot.assets)){
@@ -184,6 +193,7 @@
   if(!account)return;
   const count=Number(el('sweepN').value);
   if(!Number.isInteger(count)||count<1||count>100){status('Choose 1–100 groups.');return}
+  el('tradeSymbol').textContent=asset.symbol;
   const locked=lockSet(),rows=listingBook().filter(o=>o.seller!==account.toLowerCase()&&!locked.has(o.id)).sort(sortPrice).slice(0,count);
   if(rows.length<count){status('Only '+rows.length+' eligible groups available. Choose a smaller sweep.');return}
   orderAction(rows);
