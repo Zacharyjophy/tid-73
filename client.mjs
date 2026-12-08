@@ -5,7 +5,7 @@ import {artifact,factory,key,sign} from './protocol.mjs';
 const [op,ids,arg]=process.argv.slice(2);
 const p=new E.JsonRpcProvider('http://127.0.0.1:18546'),s=await p.getSigner(op==='buy'||op==='fill'?1:0);
 if((await p.getNetwork()).chainId!==31337n)throw Error('Local laboratory only');
-const deployment=JSON.parse(fs.readFileSync('.lab/deployment-market200.json'));
+const deployment=JSON.parse(fs.readFileSync('.lab/deployment-market-bilateral200.json'));
 const registry=new E.Contract(deployment.registry,factory.abi,s);
 if(op==='issue'){await(await registry.issuePaid(ids,BigInt(arg),BigInt(process.argv[5]||'0'))).wait();console.log(await registry.asset(ids));await p.destroy();process.exit(0)}
 const token=await registry.asset(process.env.TID_ASSET||'TIDE');
@@ -45,14 +45,14 @@ if(op==='mine'||op==='prepare'){
  if(await c.orderMessage(slot,rec.next,rec.o)!==rec.msg)throw Error('Order changed');
  await(await c.order(slot,rec.next,rec.o,sign({sk,pub},rec.msg))).wait();
 }else if(op==='buy'){
- const slot=Number(ids),seq=await c.sequence(slot),o=await c.offers(slot);if((process.env.TID_EXPECT_SEQ && seq!==BigInt(process.env.TID_EXPECT_SEQ))||o.price!==E.parseEther(arg))throw Error('Price changed');await(await c.buy(slot,seq,saveKey().root,{value:o.price})).wait();
+ const slot=Number(ids),seq=await c.sequence(slot),o=await c.offers(slot);if((process.env.TID_EXPECT_SEQ && seq!==BigInt(process.env.TID_EXPECT_SEQ))||o.price!==E.parseEther(arg))throw Error('Price changed');await(await c.buy(slot,seq,saveKey().root,{value:await c.buyerTotal(o.price)})).wait();
 }else if(op==='transfer'){
  const tx=await c.transfer(E.getAddress(ids),BigInt(arg));await tx.wait();console.log(tx.hash);
 }else if(op==='post'){
  const receipt=await(await c.post(BigInt(ids),E.parseEther(arg))).wait();
  console.log(String(receipt.logs.map(l=>c.interface.parseLog(l)).find(e=>e.name==='Posted').args.id));
 }else if(op==='unlist')await(await c.cancelSale(BigInt(ids))).wait();
-else if(op==='fill')await(await c.fill(BigInt(ids),{value:E.parseEther(arg)})).wait();
+else if(op==='fill')await(await c.fill(BigInt(ids),{value:await c.buyerTotal(E.parseEther(arg))})).wait();
 else if(op==='withdraw')await(await c.withdraw()).wait();
 else throw Error('mine SLOTS | sell SLOT ETH | cancel SLOT | buy SLOT ETH | withdraw');
 await p.destroy();

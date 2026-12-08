@@ -60,7 +60,7 @@ contract TIDAsset is Syndrel {
         require(ids.length>0 && ids.length<=100);
         uint256 total;
         for(uint256 i;i<ids.length;i++) {
-            total+=sales[ids[i]].price;
+            total+=buyerTotal(sales[ids[i]].price);
             settle(ids[i]);
         }
         require(msg.value==total);
@@ -71,7 +71,7 @@ contract TIDAsset is Syndrel {
         emit Closed(id,address(0));
     }
     function fill(uint256 id) external payable {
-        require(msg.value==sales[id].price);
+        require(msg.value==buyerTotal(sales[id].price));
         settle(id);
     }
     function settle(uint256 id) private {

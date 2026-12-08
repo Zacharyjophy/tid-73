@@ -48,9 +48,9 @@ try{
  const price=123456n,order=[await s.getAddress(),price,4000000000];
  const sig=sign(k,await c.orderMessage(0,next.root,order));
  await(await c.order(0,next.root,order,sig)).wait();await assert.rejects(c.order.staticCall(0,next.root,order,sig));
- await assert.rejects(c.connect(buyer).buy.staticCall(0,1,b.root,{value:price-1n}));
- await(await c.connect(buyer).buy(0,1,b.root,{value:price})).wait();
- assert.equal(await c.owner(0),b.root);assert.equal(await c.credit(await s.getAddress()),price-price/50n);assert.equal(await c.credit(await c.treasury()),price/50n);
+ await assert.rejects(c.connect(buyer).buy.staticCall(0,1,b.root,{value:price}));
+ await(await c.connect(buyer).buy(0,1,b.root,{value:price+price/50n})).wait();
+ assert.equal(await c.owner(0),b.root);assert.equal(await c.credit(await s.getAddress()),price-price/50n);assert.equal(await c.credit(await c.treasury()),2n*(price/50n));
  await(await c.withdraw()).wait();assert.equal(await c.credit(await s.getAddress()),0n);
  const start=Number(await c.start());await sim.request({method:'evm_setTime',params:[(start+64799)*1000]});await p.send('evm_mine',[]);await assert.rejects(c.open.staticCall(72));
  await sim.request({method:'evm_setTime',params:[(start+64800)*1000]});await p.send('evm_mine',[]);await(await c.open(72)).wait();

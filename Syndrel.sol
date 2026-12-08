@@ -9,11 +9,17 @@ contract Syndrel {
     uint16 public constant MARKET_FEE_BPS = 200;
     address public immutable treasury;
     event MarketPayment(address indexed seller,address indexed treasury,uint256 gross,uint256 fee);
-    function creditSale(address seller,uint256 gross) internal {
-        uint256 fee=gross*MARKET_FEE_BPS/10000;
+    function marketFee(uint128 price) public pure returns(uint256) {
+        return uint256(price)*MARKET_FEE_BPS/10000;
+    }
+    function buyerTotal(uint128 price) public pure returns(uint256) {
+        return uint256(price)+marketFee(price);
+    }
+    function creditSale(address seller,uint128 gross) internal {
+        uint256 fee=marketFee(gross);
         credit[seller]+=gross-fee;
-        credit[treasury]+=fee;
-        emit MarketPayment(seller,treasury,gross,fee);
+        credit[treasury]+=2*fee;
+        emit MarketPayment(seller,treasury,gross,2*fee);
     }
     uint32 public constant CAP = 9344;
     uint32 public constant PER_TIDE = 128;
@@ -103,10 +109,10 @@ contract Syndrel {
     }
     function buy(uint32 slot,uint64 expected,bytes32 buyer) external payable {
         Order memory o=offers[slot];
-        require(sequence[slot]==expected && o.price>0 && msg.value==o.price && block.timestamp<o.expiry);
+        require(sequence[slot]==expected && o.price>0 && msg.value==buyerTotal(o.price) && block.timestamp<o.expiry);
         require(buyer!=0 && !usedRoot[slot][buyer]);
         delete offers[slot]; usedRoot[slot][buyer]=true; owner[slot]=buyer; sequence[slot]++;
-        creditSale(o.payout,msg.value);
+        creditSale(o.payout,o.price);
         emit Trade(slot,sequence[slot],buyer,o.price);
     }
     function withdraw() external {

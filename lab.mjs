@@ -9,7 +9,7 @@ fs.mkdirSync(".lab",{recursive:true});
 const rpc=ganache.server({wallet:{deterministic:true},chain:{chainId:31337},logging:{quiet:true},database:{dbPath:'.lab/chain-v2'}});
 await rpc.listen(18546,'127.0.0.1');
 const p=new E.JsonRpcProvider('http://127.0.0.1:18546'),s=await p.getSigner();
-const path='.lab/deployment-market200.json';
+const path='.lab/deployment-market-bilateral200.json';
 let c;
 if(fs.existsSync(path)) c=new E.Contract(JSON.parse(fs.readFileSync(path)).address,artifact.abi,s);
 else{
