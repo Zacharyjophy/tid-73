@@ -22,6 +22,7 @@ function rank(a,b){
  if(d)return d<0n?-1:1;return BigInt(a.id)<BigInt(b.id)?-1:1;
 }
 function renderOrders(){
+ if(publicSite)return;
  const list=$('#orders');list.replaceChildren();
  for(const o of [...state.sales].sort(rank)){const row=document.createElement('div');row.className='order';const own=o.seller.toLowerCase()===account?.toLowerCase();
  for(const value of ['#'+o.id,fmt(o.amount)+' TIDE',o.price+' ETH']){const el=document.createElement('span');el.textContent=value;row.append(el)}
@@ -33,7 +34,7 @@ async function refresh(){
  const lotsChanged=JSON.stringify([data.localLots,data.offers])!==JSON.stringify([state?.localLots,state?.offers]);
  if(!publicSite && !state && data.nextSlot<data.unlocked){$('#slotids').value=data.nextSlot;$('#cmd').textContent='node client.mjs mine '+data.nextSlot}
  state=data;if(publicSite)renderPublic(state);else if(lotsChanged)renderLots();if(changed)renderOrders();$('#slots').textContent=fmt(state.unlocked);$('#minted').textContent=fmt(state.minted);if(!publicSite){const n=state.unlocked/128;$('#tide').textContent='Tide '+n+' / 73 · 128 lots per tide';[...stripes.children].forEach((el,i)=>el.classList.toggle('open',i<n));}
- if(contract)await walletBalances();
+ if(contract && !document.hidden)await walletBalances();
 }
 let walletVersion=0;
 const walletButton=$('#connect');
@@ -75,12 +76,14 @@ walletButton.onclick=()=>{if(account&&publicSite){openPortfolio();return}connect
 for(const ev of ['accountsChanged','chainChanged'])window.ethereum?.on?.(ev,()=>connect(false).catch(()=>{}));
 if(publicSite)connect(false).catch(()=>{});
 function purchase(rows){const subtotal=rows.reduce((n,r)=>n+ethers.parseEther(r.price),0n),fee=rows.reduce((n,r)=>n+ethers.parseEther(r.price)/50n,0n),total=subtotal+fee,units=rows.reduce((n,r)=>n+BigInt(r.amount),0n),ids=rows.map(r=>r.id);return ['Buy '+ids.length+' groups for '+fmt(units)+' TIDE, total '+ethers.formatEther(total)+' ETH including '+ethers.formatEther(fee)+' ETH buyer fee. Gas is separate. Orders: '+ids.join(', '),()=>contract.sweep(ids,{value:total})]}
+if(!publicSite){
 $('#sweepBtn').onclick=()=>act(()=>{const n=Number($('#sweepN').value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Choose between 1 and 100 groups.');const rows=state.sales.filter(o=>o.seller.toLowerCase()!==account.toLowerCase()).sort(rank).slice(0,n);if(rows.length!==n)throw Error('Available groups: '+rows.length+'. Choose a smaller sweep.');return purchase(rows)});
 $('#send').onsubmit=e=>{e.preventDefault();act(()=>{const f=new FormData(e.target),to=ethers.getAddress(f.get('to')),n=BigInt(f.get('qty'));if(to===ethers.ZeroAddress||n<=0n)throw Error('Invalid recipient or quantity.');return ['Send to '+to+'　'+fmt(n)+' TIDE',()=>contract.transfer(to,n)]})};
 function quote(){const f=new FormData($('#post')),g=BigInt(f.get('groups')),n=BigInt(f.get('qty')),v=ethers.parseEther(f.get('price'));if(g<1n||g>100n||n<1n||v<1n)throw Error('Check quantity and price.');return {g,n,v,summary:g+' groups × '+n+' TIDE, total '+fmt(g*n)+' TIDE for '+ethers.formatEther(g*v)+' ETH; seller receives '+ethers.formatEther(g*(v-v/50n))+' ETH after the 2% market fee'}}
 $('#post').oninput=()=>{try{$('#postSum').textContent=quote().summary}catch{$('#postSum').textContent='Enter a quantity and price to see the total.'}};
 $('#post').onsubmit=e=>{e.preventDefault();act(()=>{const {g,n,v,summary}=quote();return [summary,()=>contract.postGroups(n,v,g)]})};
 $('#withdraw').onclick=()=>act(()=>['Withdraw all proceeds to '+account,()=>contract.withdraw()]);
+}
 if(publicSite){
  async function update(){try{await refresh()}catch{document.querySelector('#sync').textContent='Chain update unavailable. Retrying…'}setTimeout(update,15000)}
  update();

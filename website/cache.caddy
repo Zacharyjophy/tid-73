@@ -1,4 +1,4 @@
-@page path / /index.html
+@page path / /index.html /market.json
 header @page Cache-Control "no-store"
 @assets path *.js *.css
 header @assets Cache-Control "no-cache, must-revalidate"

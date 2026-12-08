@@ -18,3 +18,13 @@ button[aria-pressed=true]{background:#e8eae7;color:#101113}
 @media(prefers-reduced-motion:no-preference){.meterTrack i{transition:transform 350ms ease-out}}
 .issuance .meter p,.minerSummary{font-size:.82rem;color:var(--muted);margin:.55rem 0 0}
 .minerSummary{padding-top:.75rem}.minerSummary strong{color:#f3f6f4}
+
+.assetCards,.listingGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:14px;margin:18px 0}
+.assetTile,.listingCard{display:grid;align-content:start;gap:5px;text-align:left;border:1px solid #343b37;background:#111513;color:#edf2ee;border-radius:8px;padding:18px}
+.assetTile[aria-pressed=true]{background:#141d18;color:#e8fff0;border-color:#88be99}.assetTile strong,.listingCard h4{font-size:1.35rem;margin:0}.assetTile small,.listingCard small,.bookActions small{color:#aab6af}.assetTile b{font:500 1.05rem var(--mono)}
+.marketHeading,.bookActions{display:flex;align-items:center;flex-wrap:wrap;gap:14px}.marketHeading{justify-content:space-between}.bookActions input{width:6rem}.bookActions label{margin:0}.listingCard button{margin-top:10px}.listingCard strong{font-variant-numeric:tabular-nums}
+#marketStatus{display:block;min-height:1.5em;overflow-wrap:anywhere;color:#b5eed0;margin:12px 0}.assetTile:active,.listingCard button:active{transform:scale(.985)}
+@media(prefers-reduced-motion:no-preference){.assetTile,.listingCard button{transition:background .15s,color .15s,transform .12s}.listingCard:focus-within{border-color:#88be99}}
+
+.closedCard{border-style:dashed;color:#abc4b4}.closedCard strong{color:#99dbac}
+@media(prefers-reduced-motion:no-preference){.closedCard{animation:fillNotice .28s ease-out}@keyframes fillNotice{from{opacity:.45;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}}
