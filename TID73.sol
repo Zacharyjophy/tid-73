@@ -45,12 +45,25 @@ contract TIDAsset is Syndrel {
     mapping(uint256=>Sale) public sales;
     event Posted(uint256 indexed id,address indexed seller,uint128 amount,uint128 price);
     event Closed(uint256 indexed id,address indexed buyer);
-    function post(uint128 amount,uint128 price) external returns(uint256 id) {
+    function post(uint128 amount,uint128 price) public returns(uint256 id) {
         require(amount>0 && price>0);
         move(msg.sender,address(this),amount);
         id=++saleCount;
         sales[id]=Sale(msg.sender,amount,price);
         emit Posted(id,msg.sender,amount,price);
+    }
+    function postGroups(uint128 amount,uint128 price,uint8 groups) external {
+        require(groups>0 && groups<=100);
+        for(uint256 i;i<groups;i++) post(amount,price);
+    }
+    function sweep(uint256[] calldata ids) external payable {
+        require(ids.length>0 && ids.length<=100);
+        uint256 total;
+        for(uint256 i;i<ids.length;i++) {
+            total+=sales[ids[i]].price;
+            settle(ids[i]);
+        }
+        require(msg.value==total);
     }
     function cancelSale(uint256 id) external {
         Sale memory offer=sales[id];require(offer.seller==msg.sender);
@@ -58,9 +71,13 @@ contract TIDAsset is Syndrel {
         emit Closed(id,address(0));
     }
     function fill(uint256 id) external payable {
+        require(msg.value==sales[id].price);
+        settle(id);
+    }
+    function settle(uint256 id) private {
         Sale memory offer=sales[id];
-        require(offer.seller!=address(0) && msg.value==offer.price);
-        delete sales[id];credit[offer.seller]+=msg.value;
+        require(offer.seller!=address(0));
+        delete sales[id];credit[offer.seller]+=offer.price;
         move(address(this),msg.sender,offer.amount);
         emit Closed(id,msg.sender);
     }

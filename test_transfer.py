@@ -32,7 +32,7 @@ class AssetFlow(unittest.TestCase):
             tx=dict(to=config["address"],data=selector+args.hex(),value=hex(value))
             tx["from"]=sender
             if not write:return int(rpc("eth_call",[tx,"latest"]),16)
-            tx["gas"]=hex(4000000)
+            tx["gas"]=hex(14000000)
             receipt=rpc("eth_getTransactionReceipt",[rpc("eth_sendTransaction",[tx])])
             return int(receipt["status"],16)
         def bal(a):return call("balanceOf(address)",address_word(a))
@@ -70,5 +70,23 @@ class AssetFlow(unittest.TestCase):
         self.assertEqual(call("withdraw()",write=True),1)
         self.assertEqual(call("credit(address)",address_word(alice)),0)
 
+        for count in (50,100):
+            start=call("saleCount()")+1
+            self.assertEqual(call("postGroups(uint128,uint128,uint8)",word(2)+word(price)+word(count),write=True),1)
+            ids=list(range(start,start+count))
+            def sweep(items,value):
+                payload=word(32)+word(len(items))+b"".join(word(i) for i in items)
+                return call("sweep(uint256[])",payload,bob,True,value)
+            before=bal(bob)
+            self.assertEqual(sweep(ids,price*count-1),0)
+            self.assertEqual(sweep(ids[:-1]+ids[:1],price*count),0)
+            self.assertEqual(bal(bob),before)
+            self.assertEqual(sweep(ids,price*count),1)
+            self.assertEqual(bal(bob),before+2*count)
+            self.assertEqual(call("credit(address)",address_word(alice)),price*count)
+            self.assertEqual(call("withdraw()",write=True),1)
+        self.assertEqual(call("postGroups(uint128,uint128,uint8)",word(1)+word(1)+word(101),write=True),0)
+
 if __name__=="__main__":unittest.main()
+
 
