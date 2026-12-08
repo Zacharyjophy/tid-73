@@ -7,8 +7,11 @@ import * as E from 'ethers';
 import {artifact,factory} from './protocol.mjs';
 fs.mkdirSync(".lab",{recursive:true});
 const rpc=ganache.server({wallet:{deterministic:true},chain:{chainId:31337},logging:{quiet:true},database:{dbPath:'.lab/chain-v2'}});
-await rpc.listen(18546,'127.0.0.1');
-const p=new E.JsonRpcProvider('http://127.0.0.1:18546'),s=await p.getSigner();
+const rpcPort=Number(process.env.TID_RPC_PORT || 18546);
+const webPort=Number(process.env.TID_WEB_PORT || 18732);
+const webHost='127.0.0.1:'+webPort;
+await rpc.listen(rpcPort,'127.0.0.1');
+const p=new E.JsonRpcProvider('http://127.0.0.1:'+rpcPort),s=await p.getSigner();
 const path='.lab/deployment-market-bilateral200.json';
 let c;
 if(fs.existsSync(path)) c=new E.Contract(JSON.parse(fs.readFileSync(path)).address,artifact.abi,s);
@@ -76,7 +79,7 @@ async function mineLoop(first,continuous){
 http.createServer(async(req,res)=>{
  if(req.url==='/lot'){
   const reply=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data))};
-  if(req.method!=='POST'||req.headers.origin!=='http://127.0.0.1:18732'||req.headers.host!=='127.0.0.1:18732'||req.headers['x-tid-local']!=='1')return reply(403,{error:'Local requests only.'});
+  if(req.method!=='POST'||req.headers.origin!=='http://'+webHost||req.headers.host!==webHost||req.headers['x-tid-local']!=='1')return reply(403,{error:'Local requests only.'});
   try{
    let body='';for await(const part of req){body+=part;if(body.length>512)return reply(413,{error:'Request too large.'})}
    const {action,slot,price,sequence}=JSON.parse(body);
@@ -91,7 +94,7 @@ http.createServer(async(req,res)=>{
  if(req.url==='/mining'){
   const reply=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data))};
   if(req.method==='GET')return reply(200,{...job,devices});
-  if(req.method!=='POST'||req.headers.origin!=='http://127.0.0.1:18732'||req.headers.host!=='127.0.0.1:18732'||req.headers['x-tid-local']!=='1')return reply(403,{error:'Use the local site.'});
+  if(req.method!=='POST'||req.headers.origin!=='http://'+webHost||req.headers.host!==webHost||req.headers['x-tid-local']!=='1')return reply(403,{error:'Use the local site.'});
   try{
    let body='';for await(const part of req){body+=part;if(body.length>512)return reply(413,{error:'Request too large.'})}
    const {slots,action,continuous}=JSON.parse(body);
@@ -109,5 +112,5 @@ http.createServer(async(req,res)=>{
  if(req.url==='/state'){res.setHeader('Content-Type','application/json');return res.end(state)}
  const asset=assets.get(req.url);if(!asset){res.writeHead(404);return res.end()}
  res.setHeader('Content-Type',asset[0]);res.end(asset[1]);
-}).listen(18732,'127.0.0.1',()=>console.log('TID-73 · http://127.0.0.1:18732'));
+}).listen(webPort,'127.0.0.1',()=>console.log('TID-73 · http://'+webHost));
 

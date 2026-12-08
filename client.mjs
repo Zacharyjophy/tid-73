@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process';
 import * as E from 'ethers';
 import {artifact,factory,key,sign} from './protocol.mjs';
 const [op,ids,arg]=process.argv.slice(2);
-const p=new E.JsonRpcProvider('http://127.0.0.1:18546'),s=await p.getSigner(op==='buy'||op==='fill'?1:0);
+const p=new E.JsonRpcProvider('http://127.0.0.1:'+Number(process.env.TID_RPC_PORT || 18546)),s=await p.getSigner(op==='buy'||op==='fill'?1:0);
 if((await p.getNetwork()).chainId!==31337n)throw Error('Local laboratory only');
 const deployment=JSON.parse(fs.readFileSync('.lab/deployment-market-bilateral200.json'));
 const registry=new E.Contract(deployment.registry,factory.abi,s);
