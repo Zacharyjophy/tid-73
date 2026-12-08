@@ -49,7 +49,7 @@ Back up the encrypted wallet file and password. Fund the printed address with ET
 
     npm run mainnet -- mine
 
-Keep the terminal open. One run selects one unlocked slot, opens its tide if needed, searches four work stages and submits the claim. Opening a tide and claiming cost gas. Another miner can win the slot first. Record the slot number. Run again to mine another slot, or use `npm run mainnet -- mine SLOT` to select a slot yourself.
+Keep the terminal open. One run selects one unlocked slot, opens its tide if needed, searches four work stages and submits the claim. GPU computation is off-chain. Opening a tide and claiming cost mainnet ETH. Before mining, the CLI checks a budget of 150,000 gas for a claim plus any required tide-opening transaction at the current maximum fee. Actual charges depend on gas used. Completed proofs are saved before submission. If funding or RPC submission fails, top up and rerun the printed command for the same slot and wallet. The slot must still be available. A confirmed claim gives a lot; the separate redemption transaction mints the tokens and also costs gas. Another miner can win the slot first. Record the slot number. Run again to mine another slot, or use `npm run mainnet -- mine SLOT` to select a slot yourself.
 
 To redeem a confirmed lot for 1,000 TIDE, run `npm run mainnet -- redeem SLOT` with its slot number. Redemption uses gas. This CLI derives lot keys from the mining wallet and redeems to that same account. Its original encrypted keystore and password are sufficient to recover these lot keys.
 

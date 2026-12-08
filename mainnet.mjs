@@ -97,16 +97,38 @@ async function run() {
             await send(c.redeem,[slot,wallet.address,sign(key,message)]);
             console.log('Redeemed to',wallet.address); return;
         }
+        if(owner===key.root){console.log('Claim already confirmed. To redeem: npm run mainnet -- redeem '+slot);return;}
         if(owner!==E.ZeroHash)throw Error('Slot already occupied.');
-        const devices=JSON.parse(execFileSync(python,['miner.py','devices'],{encoding:'utf8'}));
-        console.log('GPU:',devices.join(', '));
-        if(await provider.getBalance(wallet.address)===0n)throw Error('Fund the mining wallet with mainnet ETH for gas.');
         const tide=Math.floor(slot/128);
-        if(await c.anchor(tide)===E.ZeroHash)await send(c.open,[tide]);
+        const needsOpen=await c.anchor(tide)===E.ZeroHash;
+        // A valid result is needed for an exact claim estimate. Budget before hashing,
+        // then use estimateGas for the actual transaction once the nonces are known.
+        const fee=(await provider.getFeeData()).maxFeePerGas;
+        const openingGas=needsOpen ? (await c.open.estimateGas(tide))*12n/10n : 0n;
+        const reserve=(150000n+openingGas)*fee;
+        const balance=await provider.getBalance(wallet.address,'pending');
+        console.log('Estimated ETH budget for mining transactions:',E.formatEther(reserve));
+        if(balance<reserve)throw Error('Fund '+wallet.address+' before mining. Available ETH: '+E.formatEther(balance));
+        const proofDir=path.join(os.homedir(),'.tid73','work','1',TIDE,wallet.address);
+        fs.mkdirSync(proofDir,{recursive:true,mode:0o700});
+        const proofPath=path.join(proofDir,slot+'.json');
+        if(!fs.existsSync(proofPath)){
+            const devices=JSON.parse(execFileSync(python,['miner.py','devices'],{encoding:'utf8'}));
+            console.log('GPU:',devices.join(', '));
+        }
+        if(needsOpen)await send(c.open,[tide]);
         const job=[slot,(await c.challenge(slot,key.root)).slice(2),Number(await c.work(slot))];
-        console.log('Mining four stages. Keep this terminal open.');
-        const [result]=JSON.parse(execFileSync(python,['miner.py','mine','--jobs','-'],{input:JSON.stringify([job]),encoding:'utf8',stdio:['pipe','pipe','inherit']}));
-        await send(c.claim,[slot,key.root,result.nonces]);
+        let proof=fs.existsSync(proofPath)?JSON.parse(fs.readFileSync(proofPath,'utf8')):null;
+        if(proof?.challenge!==job[1] || proof?.root!==key.root){
+            console.log('Mining four stages. Keep this terminal open.');
+            const [result]=JSON.parse(execFileSync(python,['miner.py','mine','--jobs','-'],{input:JSON.stringify([job]),encoding:'utf8',stdio:['pipe','pipe','inherit']}));
+            proof={challenge:job[1],root:key.root,nonces:result.nonces};
+            const temp=proofPath+'.'+crypto.randomUUID()+'.tmp';
+            fs.writeFileSync(temp,JSON.stringify(proof),{flag:'wx',mode:0o600,flush:true});
+            fs.renameSync(temp,proofPath);
+        }
+        console.log('Proof saved. Retry this slot with: npm run mainnet -- mine '+slot);
+        await send(c.claim,[slot,key.root,proof.nonces]);
         if(await c.owner(slot)!==key.root)throw Error('Could not confirm lot ownership.');
         console.log('Claim confirmed. To redeem: npm run mainnet -- redeem '+slot);
     } finally { await provider.destroy(); }
