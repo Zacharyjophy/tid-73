@@ -32,6 +32,26 @@
   if(!contract)throw Error('Connect an Ethereum mainnet wallet.');
   return new ethers.Contract(selected,abi,contract.runner);
  }
+ function eligibleOrders(){
+  const locked=lockSet();
+  return listingBook().filter(o=>o.seller.toLowerCase()!==account?.toLowerCase()&&!locked.has(o.id)).sort(sortPrice).slice(0,100);
+ }
+ function updateSweep(){
+  const eligible=eligibleOrders(),slider=el('sweepN');
+  const count=Math.min(eligible.length,Math.max(1,Number(slider.value)));
+  slider.max=String(Math.max(1,eligible.length));slider.value=String(count||1);
+  slider.disabled=working||eligible.length<2;
+  const rows=eligible.slice(0,count),ids=new Set(rows.map(o=>String(o.id)));
+  const total=rows.reduce((v,o)=>v+BigInt(o.wei)+BigInt(o.wei)/50n,0n);
+  const units=rows.reduce((v,o)=>v+BigInt(o.amount),0n);
+  el('sweepCount').textContent=count+' / '+eligible.length;
+  el('sweepQuote').textContent=count?fmt(units)+' '+symbol()+' · '+eth(total)+' ETH':'No available groups';
+  slider.setAttribute('aria-valuetext',count+' groups');
+  el('sweepBtn').disabled=working||!count;
+  for(const card of el('orders').querySelectorAll('[data-order]'))card.classList.toggle('sweepPick',ids.has(card.dataset.order));
+  return rows;
+ }
+ el('sweepN').oninput=updateSweep;
  function render(){
   if(!snapshot)return;
   const asset=snapshot.assets[selected];
@@ -50,14 +70,14 @@
    button.setAttribute('aria-pressed',String(address===selected));
    button.append(node('small','Rank #'+(index+1)),node('strong',data.symbol),node('span',offers.length+' open groups'),node('small','Lowest ask per token'),node('b',floor?unitPrice(floor)+' ETH':'—'),
     node('small','Lifetime volume'),node('b',eth(data.volumeWei)+' ETH'),node('small',data.filled+' groups sold'));
-   button.onclick=()=>{selected=address;limit=24;walletSeen='';status('');render();balances()};el('assetCards').append(button);
+   button.onclick=()=>{if(selected!==address)el('sweepN').value='1';selected=address;limit=24;walletSeen='';status('');render();balances()};el('assetCards').append(button);
   }
   el('bookTitle').textContent=asset.symbol+' listings';
   const grid=el('orders');grid.replaceChildren();
   if(!list.length)grid.append(node('p','No open listings for '+asset.symbol+'.'));
   for(const o of list.slice(0,limit)){
    const card=node('article','','listingCard'),own=o.seller===account?.toLowerCase(),held=locked.has(o.id);
-   card.append(node('small','GROUP #'+o.id),node('h4',fmt(o.amount)+' '+asset.symbol),
+   card.dataset.order=o.id;card.append(node('small','GROUP #'+o.id),node('h4',fmt(o.amount)+' '+asset.symbol),
     node('strong',eth(o.wei)+' ETH'),node('small',unitPrice(o)+' ETH per token'));
    const btn=node('button',held?'Transaction pending':own?'Cancel listing':'Buy group');
    btn.disabled=working||held;btn.onclick=()=>orderAction([o],own);card.append(btn);grid.append(card);
@@ -68,7 +88,7 @@
    card.append(node('small','GROUP #'+item.order.id),node('h4',fmt(item.order.amount)+' '+asset.symbol),node('strong',item.sold?'Sold':'Closed'));
    grid.prepend(card);
   }
-  el('moreOrders').hidden=list.length<=limit;el('sweepBtn').disabled=working||!list.some(o=>o.seller!==account?.toLowerCase()&&!locked.has(o.id));
+  el('moreOrders').hidden=list.length<=limit;updateSweep();
   const fills=el('marketFills');fills.replaceChildren();
   for(const f of asset.recent){const row=node('div','','ledger');row.append(node('span',fmt(f.amount)+' '+asset.symbol),explorer('tx',f.tx,eth(f.wei)+' ETH ↗'));fills.append(row)}
   if(!asset.recent.length)fills.append(node('p','No confirmed sales yet.'));
@@ -194,13 +214,10 @@
  }
  el('sweepBtn').onclick=async()=>{
   if(working)return;
-  if(!account){try{await connect()}catch{return}}
-  if(!account)return;
-  const count=Number(el('sweepN').value);
-  if(!Number.isInteger(count)||count<1||count>100){status('Choose 1–100 groups.');return}
-  el('tradeSymbol').textContent=asset.symbol;
-  const locked=lockSet(),rows=listingBook().filter(o=>o.seller!==account.toLowerCase()&&!locked.has(o.id)).sort(sortPrice).slice(0,count);
-  if(rows.length<count){status('Only '+rows.length+' eligible groups available. Choose a smaller sweep.');return}
+  if(!contract){try{await connect()}catch(e){status(e.shortMessage||e.message);return}}
+  if(!contract||!account){status('Connect an Ethereum mainnet wallet to buy.');return}
+  const rows=updateSweep();
+  if(!rows.length){status('No eligible groups available.');return}
   orderAction(rows);
  };
  el('post').oninput=()=>{try{const q=quote();el('postSum').textContent=q.g+' groups · '+fmt(q.g*q.n)+' '+symbol()+' · seller receives '+eth(q.g*(q.v-q.v/50n))+' ETH'}catch{el('postSum').textContent='Enter a quantity and price for each group.'}};
