@@ -52,7 +52,7 @@ contract Syndrel {
         require(slot<CAP);
         return uint256(baseWork)+uint256(slot)*slope;
     }
-    function challenge(uint32 slot,bytes32 root) public view virtual returns(bytes32){
+    function challenge(uint32 slot,bytes32 root) public view returns(bytes32){
         bytes32 seed=anchor[slot/PER_TIDE];
         require(slot<CAP && seed!=0 && root!=0);
         return sha256(abi.encodePacked("SYNDREL/3",block.chainid,address(this),seed,slot,root,msg.sender));
