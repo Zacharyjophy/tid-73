@@ -92,7 +92,7 @@ planner.elements.mode.onchange=()=>{
 const issueButton=document.querySelector('#issueAsset');
 const issueStatus=document.querySelector('#issueStatus');
 let reviewed=null;
-planner.addEventListener('input',()=>{reviewed=null;issueButton.hidden=true;});
+planner.addEventListener('input',()=>{reviewed=null;issueButton.hidden=true;document.querySelector('#planResult').textContent='Review your updated terms.';});
 planner.onsubmit=e=>{
  reviewed=null;issueButton.hidden=true;
  e.preventDefault();
@@ -105,7 +105,7 @@ planner.onsubmit=e=>{
   out.textContent=(draft?'Design only · ':'')+(cap*units).toLocaleString('en-US')+' '+ticker+' maximum · '+units.toLocaleString('en-US')+' per lot · '+ethers.formatEther(price)+' ETH per claim · final unlock '+(((cap-1n)/batch)*minutes).toLocaleString('en-US')+' minutes after launch.';
   if(!draft){
    reviewed={ticker,units,price};
-   out.textContent+=' Issuance fee: 0.01 ETH to 0x4f0495c1424798f4697c332A766A2Ae91659498a, plus network gas.';
+
    issueButton.hidden=false;
   }
  }catch(e){out.textContent='Check the lot reward and ETH price.'}
@@ -216,3 +216,49 @@ document.querySelector('#tokenLookup').onsubmit=async e=>{
   if(run===portfolioRun&&id===lookupTokenVersion)out.textContent=units(value,decimals)+' '+symbol;
  }catch{if(run===portfolioRun&&id===lookupTokenVersion)out.textContent='Could not read this ERC-20 contract on Ethereum mainnet.'}
 };
+
+const assetDirectory=document.querySelector('#launchAssets');
+const directoryState=document.querySelector('#directoryState');
+const copyStatus=document.querySelector('#copyStatus');
+let directoryBusy=false,directoryKey;
+async function copyAssetValue(button,value){
+ try{
+  await navigator.clipboard.writeText(value);
+  copyStatus.textContent=button.dataset.kind+' copied.';
+ }catch{
+  const manual=document.createElement('input');
+  manual.readOnly=true;manual.value=value;manual.setAttribute('aria-label','Text to copy');
+  copyStatus.replaceChildren('Select and copy manually: ',manual);manual.select();
+ }
+}
+function assetCard(address,asset){
+ const card=document.createElement('article'),head=document.createElement('div');
+ const title=document.createElement('h4');title.textContent=asset.symbol;
+ const link=explorer('address',address,address.slice(0,8)+'…'+address.slice(-6)+' ↗');link.title=address;
+ head.append(title,link);card.append(head);
+ const command='npm run mainnet -- mine --asset '+asset.symbol;
+ const code=document.createElement('code');code.textContent=command;card.append(code);
+ const actions=document.createElement('div');actions.className='assetCopyActions';
+ for(const [label,kind,value] of [['Copy contract','Contract address',address],['Copy mining command','Mining command',command]]){
+  const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.kind=kind;
+  button.setAttribute('aria-label',label+' for '+asset.symbol);button.onclick=()=>copyAssetValue(button,value);actions.append(button);
+ }
+ card.append(actions);return card;
+}
+async function syncAssetDirectory(){
+ if(location.hash!=='#launchpad'||document.hidden||directoryBusy)return;
+ directoryBusy=true;
+ try{
+  const res=await fetch('/market.json',{cache:'no-cache',signal:AbortSignal.timeout(9000)});
+  if(!res.ok)throw Error();
+  const data=await res.json(),entries=Object.entries(data.assets).reverse();
+  if(entries.some(([address,asset])=>!ethers.isAddress(address)||!/^[A-Z]{3,8}$/.test(asset.symbol)))throw Error();
+  const key=JSON.stringify(entries.map(([address,asset])=>[address,asset.symbol]));
+  if(directoryKey!==key){assetDirectory.replaceChildren(...entries.map(([address,asset])=>assetCard(address,asset)));directoryKey=key}
+  directoryState.textContent=entries.length+' registered '+(entries.length===1?'asset':'assets')+' · Block '+number(data.block);
+ }catch{directoryState.textContent=directoryKey?'Showing the last received asset list. Retrying…':'Asset list unavailable. Retrying…'}
+ finally{directoryBusy=false}
+}
+window.addEventListener('hashchange',syncAssetDirectory);
+document.addEventListener('visibilitychange',syncAssetDirectory);
+setInterval(syncAssetDirectory,15000);syncAssetDirectory();

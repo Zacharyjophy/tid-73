@@ -24,7 +24,7 @@ The [original registry](https://etherscan.io/address/0xf8299a9F51F2BfC2BA18a171f
 
 Open [Launchpad](https://tid73.xyz/#launchpad) and review the ticker, reward per lot and ETH claim price. Choose the current registry schedule to issue on Ethereum mainnet. The issuing wallet pays 0.01 ETH plus network gas. The contract deploys the asset and sends the issuance fee to the protocol treasury in one transaction. Custom schedules are available for planning only. Once the confirmed issuance has been indexed, the asset appears in Market.
 
-The CLI uses TIDE by default. Set the environment variable `TID_SYMBOL` to the registered ticker to mine another asset. For a paid claim, set `TID_MAX_CLAIM_ETH` to the maximum ETH claim price you accept. Network gas is additional. Run `npm run mainnet -- status` to check the contract and price.
+The CLI uses TIDE by default. Use **Copy mining command** in the Launchpad directory for the selected ticker. For example, `npm run mainnet -- mine --asset TIDE` selects TIDE on Windows, macOS and Linux. The `TID_SYMBOL` environment variable is also supported. For a paid claim, set `TID_MAX_CLAIM_ETH` to the maximum ETH claim price you accept. Network gas is additional. Run `npm run mainnet -- status` to check the contract and price.
 
 ## Repository guide
 

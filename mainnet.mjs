@@ -7,9 +7,16 @@ import * as E from 'ethers';
 import {recoverSaved,recoverOnChain} from './recovery.mjs';
 
 const REGISTRY = '0x2aBa65ce5616d979E336C2b910617c4c74692db9';
-const symbol = process.env.TID_SYMBOL || 'TIDE';
+const args=process.argv.slice(2);
+let symbol=process.env.TID_SYMBOL || 'TIDE';
+const selector=args.indexOf('--asset');
+if(selector>=0){
+    if(!['status','mine','recover','redeem'].includes(args[0]) || selector!==args.length-2 || !/^[A-Z]{3,8}$/.test(args[selector+1])) throw Error('Use --asset followed by a registered ticker.');
+    symbol=args[selector+1];
+    args.splice(selector,2);
+}
 let tokenAddress = '0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f';
-const [action = 'status', slotArg] = process.argv.slice(2);
+const [action = 'status', slotArg] = args;
 const python = process.env.SYNDREL_PYTHON || 'python';
 const keystore = process.env.TID_KEYSTORE || path.join(os.homedir(), '.tid73', 'mining-wallet.json');
 
