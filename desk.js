@@ -85,7 +85,7 @@ $('#post').onsubmit=e=>{e.preventDefault();act(()=>{const {g,n,v,summary}=quote(
 $('#withdraw').onclick=()=>act(()=>['Withdraw all proceeds to '+account,()=>contract.withdraw()]);
 }
 if(publicSite){
- async function update(){try{await refresh()}catch{document.querySelector('#sync').textContent='Chain update unavailable. Retrying…'}setTimeout(update,15000)}
+ async function update(){try{await refresh()}catch{document.documentElement.dataset.chainStatus='delayed';document.querySelector('#sync').textContent='Chain update unavailable. Retrying…'}setTimeout(update,15000)}
  update();
 }else{
 $('#slotids').oninput=()=>$('#cmd').textContent='node client.mjs mine '+$('#slotids').value;

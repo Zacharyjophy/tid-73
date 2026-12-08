@@ -26,6 +26,7 @@ document.querySelector('#prevPage').onclick=()=>{holderPage--;holders()};
 document.querySelector('#nextPage').onclick=()=>{holderPage++;holders()};
 function renderPublic(data){
  const previous=publicState;publicState=data;
+ document.documentElement.dataset.chainStatus=Date.now()/1000-data.timestamp<=180?'live':'delayed';
  document.querySelector('#sync').textContent=(Date.now()/1000-data.timestamp>180?'Last indexed':'Ethereum')+' · Block '+number(data.block)+' · '+new Date(data.timestamp*1000).toLocaleTimeString('en-GB',{timeZone:'UTC'})+' UTC';
  if(previous?.block===data.block)return;
  document.querySelector('#claims').textContent=number(data.claims);
