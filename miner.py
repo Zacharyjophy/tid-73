@@ -4,6 +4,35 @@ from pathlib import Path
 import numpy as np
 import pyopencl as cl
 
+def gpu_report(device):
+    report = dict(name=device.name.strip(), vendor=device.vendor.strip(),
+                  driver=device.driver_version, opencl=device.version, compatible=False)
+    try:
+        ctx = cl.Context([device])
+        queue = cl.CommandQueue(ctx)
+        kernel = cl.Program(ctx, Path(__file__).with_name("leaf.cl").read_text()).build().search
+        seed = bytes(range(32))
+        base = (1 << 42) + 17
+        def message(nonce):
+            return seed[:8] + nonce.to_bytes(8, "big") + (16384).to_bytes(4, "big") + bytes.fromhex("8282") + seed
+        padded = message(0) + bytes.fromhex("800000000000000001b0")
+        words = np.frombuffer(padded, dtype=">u4").astype(np.uint32)
+        src = cl.Buffer(ctx, cl.mem_flags.READ_ONLY | cl.mem_flags.COPY_HOST_PTR, hostbuf=words)
+        result = cl.Buffer(ctx, cl.mem_flags.READ_WRITE, 4)
+        prefixes = [int.from_bytes(hashlib.sha256(message(base+i)).digest()[:8], "big") for i in range(256)]
+        minimum = min(prefixes)
+        for limit, expected in [(minimum, 0xffffffff), (minimum+1, prefixes.index(minimum))]:
+            answer = np.array([0xffffffff], dtype=np.uint32)
+            cl.enqueue_copy(queue, result, answer)
+            kernel(queue, (256,), None, src, np.uint64(base), np.uint64(limit), result)
+            cl.enqueue_copy(queue, answer, result).wait()
+            if int(answer[0]) != expected:
+                raise ValueError("GPU result differs from the SHA-256 reference")
+        report["compatible"] = True
+    except (cl.Error, RuntimeError, ValueError) as error:
+        report["error"] = str(error)
+    return report
+
 def run(d,jobs,seconds,batch,lane,lanes):
     ctx=cl.Context([d]); q=cl.CommandQueue(ctx)
     kernel=cl.Program(ctx,Path(__file__).with_name("leaf.cl").read_text()).build().search
@@ -39,10 +68,15 @@ def run(d,jobs,seconds,batch,lane,lanes):
     return results
 
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("mode",choices=["devices","bench","mine"]);p.add_argument("--jobs");p.add_argument("--seconds",type=int,default=15);p.add_argument("--batch",type=int,default=1<<23);p.add_argument("--lane",type=int,default=0);p.add_argument("--lanes",type=int,default=1);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("mode",choices=["devices","check","bench","mine"]);p.add_argument("--jobs");p.add_argument("--seconds",type=int,default=15);p.add_argument("--batch",type=int,default=1<<23);p.add_argument("--lane",type=int,default=0);p.add_argument("--lanes",type=int,default=1);a=p.parse_args()
     if not 0<=a.lane<a.lanes<=65536:raise SystemExit("invalid lane")
     ds=[d for plat in cl.get_platforms() for d in plat.get_devices() if d.available and d.type & cl.device_type.GPU]
-    if not ds:raise SystemExit("No OpenCL GPU")
+    reports = [gpu_report(d) for d in ds]
+    ds = [d for d, report in zip(ds, reports) if report["compatible"]]
+    if a.mode == "check":
+        print(json.dumps(reports, indent=2))
+        raise SystemExit(0 if ds and all(r["compatible"] for r in reports) else 1)
+    if not ds:raise SystemExit("No compatible OpenCL GPU. Run miner.py check for diagnostics.")
     if a.mode=="devices":print(json.dumps([d.name for d in ds]));quit()
     if not 1<=a.seconds<=3600 or not 1024<=a.batch<=1<<25:raise SystemExit("invalid arguments")
     jobs=json.loads(Path(a.jobs).read_text(encoding="utf-8-sig")) if a.mode=="mine" else [[0,"00"*32,2**38]]*len(ds)

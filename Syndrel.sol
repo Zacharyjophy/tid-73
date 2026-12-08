@@ -74,7 +74,7 @@ contract Syndrel {
             require(uint256(uint64(bytes8(leaf)))<threshold,"difficulty");
             c=leaf;
         }
-        if(address(gate)!=address(0)) require(gate.accepted(leaf,evidence),"hardware");
+        if(address(gate)!=address(0)) require(evidence.length!=0 && gate.accepted(leaf,evidence),"hardware");
         usedRoot[slot][root]=true; owner[slot]=root;
         emit Found(slot,root,nonces,leaf);
     }
