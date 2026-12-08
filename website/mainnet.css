@@ -28,3 +28,5 @@ button[aria-pressed=true]{background:#e8eae7;color:#101113}
 
 .closedCard{border-style:dashed;color:#abc4b4}.closedCard strong{color:#99dbac}
 @media(prefers-reduced-motion:no-preference){.closedCard{animation:fillNotice .28s ease-out}@keyframes fillNotice{from{opacity:.45;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}}
+
+header .brand{display:inline-flex;align-items:center;gap:9px}header .brand img{display:block;flex:none}
