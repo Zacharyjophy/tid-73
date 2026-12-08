@@ -2,7 +2,11 @@
 
 Mine locally, trade an unredeemed lot, or redeem it into TIDE. This repository runs a local Ethereum test network.
 
-## Ethereum mainnet
+## Difficulty revision (candidate)
+
+This branch proposes a new deployment with 1/16 of the original work at each slot. The addresses below run the original difficulty.
+
+## Existing Ethereum mainnet deployment
 
 | Contract | Address |
 | --- | --- |

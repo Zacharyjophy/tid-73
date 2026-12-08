@@ -37,7 +37,7 @@ contract Syndrel {
     constructor(uint64 base,uint64 increment,address fund){
         require(fund!=address(0));treasury=fund;
         require(base>1 && increment>0 && uint256(base)+uint256(increment)*(CAP-1)<2**56);
-        if(block.chainid!=31337) require(base==2**40 && increment==2**32);
+        if(block.chainid!=31337) require(base==2**36 && increment==2**28);
         baseWork=base; slope=increment; start=uint64(block.timestamp);
     }
     function open(uint32 tide) external {
