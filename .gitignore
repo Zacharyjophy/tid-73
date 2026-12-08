@@ -8,3 +8,10 @@ wallet*/
 *.log
 .env
 
+# Local verification suite
+/test-node.mjs
+/test_transfer.py
+/scenarios.mjs
+/contention.mjs
+/supply.mjs
+/load.mjs
