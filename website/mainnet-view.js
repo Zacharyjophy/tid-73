@@ -1,3 +1,4 @@
+const hiddenSiteAsset='0xcf711863ef197900c38f0acd12404d45f40d21bf';
 const holderSearch=document.querySelector('#findHolder');
 let publicState,holderPage=0,showSenders=false;
 const number=n=>Number(n).toLocaleString('en-US');
@@ -84,20 +85,23 @@ async function lookupAddress(){
 }
 holderSearch.addEventListener('input',lookupAddress);
 const planner=document.querySelector('#assetPlan');
-planner.elements.mode.onchange=()=>{
+function updateLaunchMode(){
  const mode=planner.elements.mode.value,live=mode!=='draft',paid=mode.startsWith('batch');
  const price=planner.elements.price;
  if(paid&&!price.readOnly){price.dataset.previous=price.value;price.value='0.00073'}
  if(!paid&&price.readOnly)price.value=price.dataset.previous||'0';
  price.readOnly=paid;
  document.querySelector('#selectedSchedule').textContent=live?'128 lots / '+(mode==='batch5'?5:15)+' min':'Custom draft';
- planner.querySelector('fieldset').hidden=live;planner.querySelector('fieldset').disabled=live;
+ document.querySelector('#customPlan').hidden=live;document.querySelector('#customPlan').disabled=live;
+ document.querySelector('#modeDetails').textContent=paid?'0.00073 ETH per claim · 80% asset liquidity at sellout · 18% TIDE liquidity every 128 claims · 2% shared gas reserve':live?'Choose the claim price for your asset.':'Preview a custom schedule without publishing an asset.';
  document.querySelector('#planResult').textContent='Preview your updated schedule.';
-};
+}
+planner.addEventListener('change',e=>{if(e.target.name==='mode')updateLaunchMode()});
+updateLaunchMode();
 const issueButton=document.querySelector('#issueAsset');
 const issueStatus=document.querySelector('#issueStatus');
 let reviewed=null;
-planner.addEventListener('input',()=>{reviewed=null;issueButton.hidden=true;document.querySelector('#planResult').textContent='Review your updated terms.';});
+document.addEventListener('input',e=>{if(e.target.form!==planner)return;reviewed=null;issueButton.hidden=true;document.querySelector('#planResult').textContent='Review your updated terms.';});
 planner.onsubmit=e=>{
  reviewed=null;issueButton.hidden=true;
  e.preventDefault();
@@ -183,7 +187,7 @@ async function discoverTokens(run){
   if(run!==portfolioRun)return;
   for(const item of page.items){
    const token=item.token,addr=(token.address_hash||token.address||'').toLowerCase();
-   if(!ethers.isAddress(addr)||knownTokens.has(addr)||!token.symbol||token.decimals==null||BigInt(item.value)<=0n)continue;
+   if(addr===hiddenSiteAsset||!ethers.isAddress(addr)||knownTokens.has(addr)||!token.symbol||token.decimals==null||BigInt(item.value)<=0n)continue;
    assetRow(token.symbol,units(item.value,Number(token.decimals)),addr);knownTokens.add(addr);
   }
   nextTokens=page.next_page_params;more.hidden=!nextTokens;
@@ -218,6 +222,7 @@ document.querySelector('#tokenLookup').onsubmit=async e=>{
  e.preventDefault();const run=portfolioRun,id=++lookupTokenVersion,out=document.querySelector('#tokenResult');
  try{
   const address=ethers.getAddress(new FormData(e.target).get('token').trim());
+  if(address.toLowerCase()===hiddenSiteAsset){out.textContent='This asset is not listed.';return}
   out.textContent='Reading contract…';
   const token=new ethers.Contract(address,['function balanceOf(address) view returns(uint256)','function symbol() view returns(string)','function decimals() view returns(uint8)'],contract.runner.provider);
   const [value,symbol,decimals]=await Promise.all([token.balanceOf(account),token.symbol(),token.decimals()]);
@@ -302,7 +307,7 @@ async function syncAssetDirectory(){
  try{
   const res=await fetch('/market.json',{cache:'no-cache',signal:AbortSignal.timeout(9000)});
   if(!res.ok)throw Error();
-  const data=await res.json(),entries=Object.entries(data.assets).reverse();
+  const data=await res.json(),entries=Object.entries(data.assets).filter(([addr])=>addr.toLowerCase()!==hiddenSiteAsset).reverse();
   if(entries.some(([address,asset])=>!ethers.isAddress(address)||!/^(?:[A-Z]{3,8}|[0-9]{2,8})$/.test(asset.symbol)))throw Error();
   const key=JSON.stringify(entries.map(([address,asset])=>[address,asset.symbol]));
   if(directoryKey!==key){assetDirectory.replaceChildren(...entries.map(([address,asset])=>assetCard(address,asset)));directoryKey=key}

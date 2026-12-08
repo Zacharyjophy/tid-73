@@ -126,6 +126,7 @@
    const res=await fetch('/market.json',{cache:'no-cache',signal:AbortSignal.timeout(8500)});
    if(!res.ok)throw Error();
    const data=await res.json(),walletKey=account||'';
+   delete data.assets[hiddenSiteAsset];
    const changed=data.hash!==seen||walletKey!==walletSeen;
    if(snapshot && data.hash!==seen){
     const before=snapshot.assets[selected],after=data.assets[selected];

@@ -84,7 +84,8 @@ def update():
             raise ValueError('Chain changed during sync')
         state.update(block=last, hash=block['hash'], timestamp=int(block['timestamp'], 16))
         save(CHECKPOINT, state)
-    save(output, state)
+    public_assets = {a: item for a, item in book.items() if a != '0xcf711863ef197900c38f0acd12404d45f40d21bf'}
+    save(output, dict(state, assets=public_assets))
 
 
 if __name__ == '__main__':
