@@ -1,5 +1,5 @@
 import http from 'node:http';
-import {spawn} from 'node:child_process';
+import {execFileSync,spawn} from 'node:child_process';
 import pathUtil from 'node:path';
 import fs from 'node:fs';
 import ganache from 'ganache';
@@ -42,7 +42,37 @@ const assets=new Map([
  ['/desk.js',['text/javascript;charset=utf-8',fs.readFileSync('desk.js')]],
  ['/ethers.js',['text/javascript',fs.readFileSync(new URL('../dist/ethers.umd.min.js',import.meta.resolve('ethers')))]]
 ]);
-let job={running:false,message:'Ready to mine.'};
+const pythonPaths=['.venv/Scripts/python.exe','.venv/bin/python','../.venv/Scripts/python.exe'];
+const python=process.env.SYNDREL_PYTHON||pythonPaths.filter(f=>fs.existsSync(f)).map(f=>pathUtil.resolve(f))[0]||'python';
+let devices=[];
+function detect(){try{devices=JSON.parse(execFileSync(python,['miner.py','devices'],{encoding:'utf8',windowsHide:true,timeout:10000}));}catch{devices=[]}}
+detect();
+let job={running:false,message:'Ready to mine.'},stopping=false;
+let stopFile=null;
+async function mineLoop(first,continuous){
+ let count=0,rounds=0,slots=first;
+ try{
+  while(!stopping){
+   if(!slots?.length){
+    const unlocked=JSON.parse(state).unlocked;
+    slots=[];
+    for(let i=0;i<unlocked && slots.length<Math.min(16,Math.max(4,devices.length));i++)if(!roots.has(i)&&await c.owner(i)===E.ZeroHash)slots.push(i);
+    if(!slots.length){if(unlocked===9344){job.message='Season complete.';break}if(Date.now()/1000>=start+unlocked/128*900)await p.send('evm_mine',[]);job.message='Waiting for open slots. Stop at any time.';await new Promise(r=>setTimeout(r,1500));slots=null;continue}
+   }
+   if(stopping)break;
+   job.message='Mining slots '+slots.join(', ')+' · '+count+' confirmed';
+   const output=await new Promise((resolve,reject)=>{
+    const child=spawn(process.execPath,['client.mjs','mine',slots.join(',')],{windowsHide:true,env:{...process.env,SYNDREL_PYTHON:python,TID_STOP_FILE:stopFile,TID_ASSET:'TIDE'},stdio:['ignore','pipe','pipe']});
+    let logs='';child.stdout.on('data',d=>logs=(logs+d).slice(-16384));child.stderr.resume();
+    child.on('error',reject);child.on('close',code=>code===0||stopping?resolve(logs):reject(Error('Mining failed. Check OpenCL, test gas and available slots.')));
+   });
+   count+=output.split('\n').filter(x=>x.includes('"tx"')).length;rounds++;
+   job.confirmed=count;job.rounds=rounds;
+   if(!continuous)break;slots=null;
+  }
+  job.message=(stopping?'Stopped':'Finished')+' · '+count+' lots confirmed.';
+ }catch(e){job.message=e.message}finally{job.running=false;fs.rmSync(stopFile,{force:true})}
+}
 http.createServer(async(req,res)=>{
  if(req.url==='/lot'){
   const reply=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data))};
@@ -60,20 +90,18 @@ http.createServer(async(req,res)=>{
  }
  if(req.url==='/mining'){
   const reply=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data))};
-  if(req.method==='GET')return reply(200,job);
+  if(req.method==='GET')return reply(200,{...job,devices});
   if(req.method!=='POST'||req.headers.origin!=='http://127.0.0.1:18732'||req.headers.host!=='127.0.0.1:18732'||req.headers['x-tid-local']!=='1')return reply(403,{error:'Use the local site.'});
   try{
    let body='';for await(const part of req){body+=part;if(body.length>512)return reply(413,{error:'Request too large.'})}
-   const {slots}=JSON.parse(body);
-   if(!Array.isArray(slots)||slots.length<1||slots.length>4||slots.some(x=>!Number.isInteger(x)||x<0||x>=JSON.parse(state).unlocked))return reply(400,{error:'Invalid slot.'});
+   const {slots,action,continuous}=JSON.parse(body);
+   if(action==='stop'){if(job.running){stopping=true;fs.writeFileSync(stopFile,'stop');job.message='Stopping after the current GPU dispatch or submitted transaction…'}return reply(200,job)}
    if(job.running)return reply(409,{error:'Miner already running.'});
-   const candidates=['.venv/Scripts/python.exe','.venv/bin/python','../.venv/Scripts/python.exe'];
-   const py=process.env.SYNDREL_PYTHON||candidates.filter(f=>fs.existsSync(f)).map(f=>pathUtil.resolve(f))[0]||'python';
-   const child=spawn(process.execPath,['client.mjs','mine',[...new Set(slots)].join(',')],{windowsHide:true,env:{...process.env,SYNDREL_PYTHON:py,TID_ASSET:'TIDE'},stdio:['ignore','pipe','pipe']});
-   let output='';child.stdout.on('data',d=>output=(output+d).slice(-8192));child.stderr.resume();
-   job={running:true,message:'Mining locally · '+slots.join(', ')};
-   child.on('error',()=>{job={running:false,message:'Miner failed to start.'}});
-   child.on('close',code=>{const count=output.split('\n').filter(x=>x.includes('"tx"')).length;job={running:false,message:code===0?'Finished: '+count+' lots confirmed. Claimed slots were skipped.':'Mining failed. Check GPU, test gas and slot availability.'}});
+   if(!devices.length){detect();if(!devices.length)return reply(400,{error:'No compatible local OpenCL GPU found.'})}
+   if(!Array.isArray(slots)||slots.length>4||(!continuous&&!slots.length)||slots.some(x=>!Number.isInteger(x)||x<0||x>=JSON.parse(state).unlocked))return reply(400,{error:'Invalid slot selection.'});
+   stopping=false;stopFile=pathUtil.resolve('.lab','stop-'+Date.now());
+   job={running:true,continuous:Boolean(continuous),confirmed:0,rounds:0,message:'Starting local miner…'};
+   void mineLoop([...new Set(slots)],continuous);
    return reply(202,job)
   }catch{return reply(400,{error:'Invalid request.'})}
  }
@@ -82,3 +110,4 @@ http.createServer(async(req,res)=>{
  const asset=assets.get(req.url);if(!asset){res.writeHead(404);return res.end()}
  res.setHeader('Content-Type',asset[0]);res.end(asset[1]);
 }).listen(18732,'127.0.0.1',()=>console.log('TID-73 · http://127.0.0.1:18732'));
+

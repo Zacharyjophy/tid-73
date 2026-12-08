@@ -47,11 +47,21 @@ $('#post').oninput=()=>{try{$('#postSum').textContent=quote().summary}catch{$('#
 $('#post').onsubmit=e=>{e.preventDefault();act(()=>{const {g,n,v,summary}=quote();return [summary,()=>contract.postGroups(n,v,g)]})};
 $('#withdraw').onclick=()=>act(()=>['Withdraw all proceeds to '+account,()=>contract.withdraw()]);
 $('#slotids').oninput=()=>$('#cmd').textContent='node client.mjs mine '+$('#slotids').value;
-$('#mineBtn').onclick=async()=>{try{const slots=$('#slotids').value.split(',').map(s=>/^\d+$/.test(s.trim())?Number(s):-1);
- if(!slots.length||slots.length>4||slots.some(n=>n<0||n>=state.unlocked))throw Error('Choose up to four unlocked slots.');
- if(!confirm('Start the local GPU miner for slots '+slots.join(', ')+'? The local CLI account pays test gas.'))return;
- const r=await fetch('/mining',{method:'POST',headers:{'Content-Type':'application/json','X-TID-Local':'1'},body:JSON.stringify({slots})});const j=await r.json();if(!r.ok)throw Error(j.error);$('#job').textContent=j.message}catch(e){$('#job').textContent=e.message}};
-async function poll(){try{await refresh();const j=await(await fetch('/mining')).json();$('#mineBtn').disabled=j.running;$('#job').textContent=j.message}catch{note('Node unavailable. Check the local service.')}setTimeout(poll,2500)}poll();
+const autoMine=$('#autoMine');
+autoMine.onchange=()=>{for(const id of ['#slotLabel','#slotids'])$(id).hidden=autoMine.checked};
+async function miningRequest(body){
+ const r=await fetch('/mining',{method:'POST',headers:{'Content-Type':'application/json','X-TID-Local':'1'},body:JSON.stringify(body)});
+ const j=await r.json();if(!r.ok)throw Error(j.error);$('#job').textContent=j.message;return j;
+}
+$('#mineBtn').onclick=async()=>{try{
+ const continuous=autoMine.checked;
+ const slots=continuous?[]:$('#slotids').value.split(',').map(s=>/^\d+$/.test(s.trim())?Number(s):-1);
+ if(slots.length>4||slots.some(n=>n<0||n>=state.unlocked))throw Error('Choose up to four unlocked slots.');
+ if(!confirm(continuous?'Start continuous full-speed GPU mining using local test gas until you press Stop?':'Mine these slots using local test gas?'))return;
+ await miningRequest({slots,continuous});$('#mineBtn').disabled=true;$('#stopBtn').hidden=false;
+}catch(e){$('#job').textContent=e.message}};
+$('#stopBtn').onclick=()=>miningRequest({action:'stop'}).catch(e=>note(e.message));
+async function poll(){try{await refresh();const j=await(await fetch('/mining')).json();$('#device').textContent=j.devices.length?'GPU · '+j.devices.join(' / '):'No compatible OpenCL GPU detected.';$('#mineBtn').disabled=j.running||!j.devices.length;$('#stopBtn').hidden=!j.running;autoMine.disabled=j.running;$('#job').textContent=j.message}catch{note('Node unavailable. Check the local service.')}setTimeout(poll,1200)}poll();
 let lotPending=false;
 async function lotAction(action,slot,price,sequence){
  if(lotPending)return;

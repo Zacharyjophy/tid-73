@@ -21,3 +21,4 @@ Use node client.mjs redeem SLOT ADDRESS to redeem a whole lot to an Ethereum wal
     node client.mjs withdraw
 
 Run python test_transfer.py in the GPU-enabled Python environment to test transfers, grouped sales, cancellations, sweeps and ETH withdrawals on an isolated EVM.
+Home detects local OpenCL GPUs. With automatic selection enabled, starting the miner keeps it running across batches until Stop is pressed. Closing the tab does not stop the local service. Reopen Home to stop it. Use manual selection for a single batch.

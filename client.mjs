@@ -20,12 +20,12 @@ const saveKey=()=>{const k=key();fs.writeFileSync('.lab/'+k.root+'.key',k.sk,{fl
 const lab=fs.mkdtempSync('.lab/job-');
 if(op==='mine'||op==='prepare'){
  const slots=[...new Set(ids.split(',').map(Number))],jobs=[],keys=new Map();
- for(const slot of slots){if(await c.owner(slot)!==E.ZeroHash)continue;await(await c.open(Math.floor(slot/128))).wait();const k=saveKey();keys.set(slot,k);jobs.push([slot,(await c.challenge(slot,k.root)).slice(2),Number(await c.work(slot))])}
+ for(const slot of slots){if(process.env.TID_STOP_FILE && fs.existsSync(process.env.TID_STOP_FILE))break;if(await c.owner(slot)!==E.ZeroHash)continue;await(await c.open(Math.floor(slot/128))).wait();const k=saveKey();keys.set(slot,k);jobs.push([slot,(await c.challenge(slot,k.root)).slice(2),Number(await c.work(slot))])}
  fs.writeFileSync(lab+'/jobs.json',JSON.stringify(jobs));
  fs.writeFileSync(lab+'/owners.json',JSON.stringify({token,roots:Object.fromEntries([...keys].map(([i,k])=>[i,k.root]))}));
  if(op==='prepare'){console.log(lab);await p.destroy();process.exit(0)}
  const proofs=JSON.parse(execFileSync(process.env.SYNDREL_PYTHON||'python',['miner.py','mine','--jobs',lab+'/jobs.json'],{encoding:'utf8'}));
- for(const r of proofs){try{const tx=await c.claim(r.slot,keys.get(r.slot).root,r.nonces,'0x',{value:price});await tx.wait();console.log(JSON.stringify({slot:r.slot,tx:tx.hash}))}catch(e){console.error(r.slot,e.shortMessage||e.message);process.exitCode=1}}
+ for(const r of proofs){if(process.env.TID_STOP_FILE && fs.existsSync(process.env.TID_STOP_FILE))break;try{const tx=await c.claim(r.slot,keys.get(r.slot).root,r.nonces,'0x',{value:price});await tx.wait();console.log(JSON.stringify({slot:r.slot,tx:tx.hash}))}catch(e){console.error(r.slot,e.shortMessage||e.message);process.exitCode=1}}
 }else if(op==='submit'){
  const manifest=JSON.parse(fs.readFileSync(ids)),rs=JSON.parse(fs.readFileSync(arg));
  if(manifest.token!==token)throw Error('Asset mismatch');

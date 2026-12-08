@@ -1,3 +1,4 @@
+import os
 import argparse, concurrent.futures, hashlib, json, secrets, time
 from pathlib import Path
 import numpy as np
@@ -6,6 +7,7 @@ import pyopencl as cl
 def run(d,jobs,seconds,batch,lane,lanes):
     ctx=cl.Context([d]); q=cl.CommandQueue(ctx)
     kernel=cl.Program(ctx,Path(__file__).with_name("leaf.cl").read_text()).build().search
+    stop_path=Path(os.environ["TID_STOP_FILE"]) if os.environ.get("TID_STOP_FILE") else None
     results=[]
     for slot,seed,work in jobs:
         c=bytes.fromhex(seed)
@@ -18,6 +20,7 @@ def run(d,jobs,seconds,batch,lane,lanes):
             out=cl.Buffer(ctx,cl.mem_flags.READ_WRITE,4); answer=np.zeros(1,dtype=np.uint32)
             start=time.perf_counter(); scanned=0; base=(lane*(1<<64))//lanes + secrets.randbits(32)
             while True:
+                if stop_path and stop_path.exists(): raise InterruptedError("Stopped by operator")
                 if base+scanned+batch>((lane+1)*(1<<64))//lanes:raise RuntimeError("lane exhausted")
                 cl.enqueue_fill_buffer(q,out,np.uint32(0xffffffff),0,4)
                 kernel(q,(batch,),None,buf,np.uint64(base+scanned),np.uint64((1<<64)//work),out)
