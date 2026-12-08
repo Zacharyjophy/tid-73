@@ -166,7 +166,7 @@
    await reconcile();
   }catch{el('marketSync').textContent='Update delayed · retrying'}finally{loading=false}
  }
- function reviewTrade(summary,purchase){
+ async function reviewTrade(summary,purchase,preflight,send){
   const dialog=el('tradeReview');
   el('reviewTitle').textContent=purchase?'Review purchase':'Review transaction';
   el('reviewDescription').textContent=purchase?fmt(purchase.units)+' '+symbol()+' · '+purchase.ids.length+(purchase.ids.length===1?' group':' groups'):summary;
@@ -178,16 +178,37 @@
    el('reviewDetails').open=false;
    el('reviewIds').textContent=purchase.ids.map(id=>'#'+id).join(', ');
   }
-  dialog.returnValue='';
+  const next=el('reviewProceed'),feedback=el('reviewFeedback'),back=el('reviewBack');
+  next.hidden=false;next.disabled=true;back.textContent='Cancel';
+  feedback.textContent='Checking this transaction on Ethereum…';
   dialog.showModal();
-  const dismiss=()=>{if(dialog.open)dialog.close('cancel')};
+  let active=true,sending=false,timer;
+  const dismiss=()=>{if(dialog.open)dialog.close()};
   window.addEventListener('hashchange',dismiss);
   window.addEventListener('tid-wallet-change',dismiss);
-  return new Promise(resolve=>dialog.addEventListener('close',()=>{
+  const result=new Promise((resolve,reject)=>{
+   dialog.onclose=()=>{active=false;if(!sending)resolve(null)};
+   back.onclick=dismiss;
+   next.onclick=async()=>{
+    if(!active||sending||next.disabled)return;
+    sending=true;next.disabled=true;back.textContent='Hide';
+    feedback.textContent='Open your wallet to confirm the transaction.';
+    try{resolve(await send())}catch(e){reject(e)}
+   };
+
+   timer=setTimeout(()=>{if(active&&next.disabled&&!sending)reject(Error('Ethereum took too long to respond. Close this review and try again.'))},20000);
+   preflight().then(()=>{
+    if(!active)return;
+    clearTimeout(timer);next.disabled=false;feedback.textContent='Ready for wallet confirmation.';
+   },e=>{if(active)reject(e)});
+  });
+  try{return await result}
+  finally{
+   clearTimeout(timer);active=false;back.disabled=false;
+   next.onclick=null;dialog.oncancel=null;dialog.onclose=null;
    window.removeEventListener('hashchange',dismiss);
    window.removeEventListener('tid-wallet-change',dismiss);
-   resolve(dialog.returnValue==='proceed');
-  },{once:true}));
+  }
  }
  async function transact(prepare){
   if(working)return;working=true;render();
@@ -198,12 +219,13 @@
    const reg=new ethers.Contract(snapshot.assets[token].standardMining?(snapshot.assets[token].standardRegistry==='0xdd46b5667547c275fd509da89c0a27125bd58f32'?'0xdd46B5667547c275Fd509Da89C0A27125BD58f32':'0x1a48ffCc86680f535B8062B01BaE149B94444fd2'):snapshot.assets[token].paidMining?'0xCd1c084239e177CC1c821Bda5468A74E2D7EE7fD':/^[0-9]+$/.test(symbol())?'0x6f27c16cfa98C44Dc825335a60bf7B0d18977a5E':registry,['function asset(string) view returns(address)'],a.runner.provider);
    if((await reg.asset(symbol())).toLowerCase()!==token)throw Error('Registry address mismatch. Refresh the market.');
    const {summary,purchase,method,args,ids=[]}=prepare(a);
-   if(!await reviewTrade(summary,purchase)){status('Review cancelled.');return}
-   status('Checking the order against Ethereum…');
-   await method.staticCall(...args);
-   if(contract?.runner!==a.runner||account!==addr||selected!==token)throw Error('Wallet or market changed. Review again.');
-   status('Awaiting wallet signature…');
-   const tx=await method(...args);submitted=true;originalHash=tx.hash;originalIds=ids;
+   const tx=await reviewTrade(summary,purchase,()=>method.staticCall(...args),()=>{
+    if(contract?.runner!==a.runner||account!==addr||selected!==token)throw Error('Wallet or market changed. Review again.');
+    return method(...args);
+   });
+   if(!tx){status('Review cancelled.');return}
+   if(el('tradeReview').open)el('tradeReview').close();
+   submitted=true;originalHash=tx.hash;originalIds=ids;
    localStorage.setItem(storageKey,JSON.stringify([...pending(),{hash:tx.hash,asset:token,ids,from:tx.from,nonce:tx.nonce}]));
    status('Submitted · '+tx.hash);render();
    const r=await tx.wait(1,90000);
@@ -216,6 +238,11 @@
    }else if(submitted)status('Transaction submitted. Checking its receipt before unlocking the order.');
    else if(e.code==='CALL_EXCEPTION')status('Trade unavailable. The order may have filled, or the wallet balance may be too low. Refresh and review again.');
    else status(e.shortMessage||e.message||'RPC unavailable. Retry after checking your wallet.');
+   if(el('tradeReview').open){
+    const message=e.code==='ACTION_REJECTED'||e.code===4001?'Wallet request declined.':el('marketStatus').textContent;
+    el('reviewFeedback').textContent=message;el('reviewProceed').hidden=true;
+    el('reviewBack').textContent='Close';el('reviewBack').onclick=()=>el('tradeReview').close();
+   }
   }finally{working=false;render();refreshBook()}
  }
  function quote(){
