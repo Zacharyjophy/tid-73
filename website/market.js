@@ -60,14 +60,32 @@
   for(const f of asset.recent){const row=node('div','','ledger');row.append(node('span',fmt(f.amount)+' '+asset.symbol),explorer('tx',f.tx,eth(f.wei)+' ETH ↗'));fills.append(row)}
   if(!asset.recent.length)fills.append(node('p','No confirmed sales yet.'));
  }
+ let balanceVersion=0,readOnlyProvider;
  async function balances(){
-  const addr=account,token=selected,c=contract;
-  if(!addr||!snapshot?.assets[token]){el('marketBalance').textContent=el('marketCredit').textContent='—';return}
+  const version=++balanceVersion,addr=account||authorizedAddress,token=selected,c=contract;
+  const hint=el('walletReadStatus'),withdraw=el('withdraw');
+  const display=(b,v)=>{el('marketBalance').textContent=b;el('marketCredit').textContent=v};
+  withdraw.disabled=true;
+  if(!addr){display('—','—');hint.textContent='Connect a wallet to see its balances.';return}
+  if(!snapshot?.assets[token]){display('Loading…','Loading…');hint.textContent='Loading market data…';return}
+  const chainHint=wrongNetwork?' · Switch to Ethereum mainnet to transact.':'';
+  hint.textContent=addr+chainHint;
   try{
-   const a=assetContract(),[b,v]=await Promise.all([a.balanceOf(addr),a.credit(addr)]);
-   if(c===contract&&token===selected){el('marketBalance').textContent=fmt(b)+' '+symbol();el('marketCredit').textContent=eth(v)+' ETH'}
-  }catch{if(c===contract&&token===selected)el('marketBalance').textContent=el('marketCredit').textContent='Unavailable'}
+   let reader;
+   if(c)reader=assetContract();
+   else if(wrongNetwork){
+    readOnlyProvider??=new ethers.JsonRpcProvider('https://ethereum-rpc.publicnode.com',1,{staticNetwork:true});
+    reader=new ethers.Contract(token,abi,readOnlyProvider);
+   }else{display('Loading…','Loading…');return}
+   const [b,v]=await Promise.allSettled([reader.balanceOf(addr),reader.credit(addr)]);
+   if(version!==balanceVersion||c!==contract||token!==selected)return;
+   display(b.status==='fulfilled'?fmt(b.value)+' '+symbol():'Unavailable',
+    v.status==='fulfilled'?eth(v.value)+' ETH':'Unavailable');
+   withdraw.disabled=!c||v.status!=='fulfilled'||v.value===0n;
+   if(b.status==='rejected'||v.status==='rejected')hint.textContent=addr+' · Balance read delayed. Retrying.'+chainHint;
+  }catch{if(version===balanceVersion){display('Unavailable','Unavailable');hint.textContent='Ethereum balance read failed. Retrying.'+chainHint}}
  }
+ window.addEventListener('tid-wallet-change',()=>{if(location.hash==='#market'){balances();render()}});
  async function reconcile(){
   if(checking||!contract||!snapshot)return;checking=true;
   try{

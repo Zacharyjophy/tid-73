@@ -34,3 +34,5 @@ header .brand{display:inline-flex;align-items:center;gap:9px}header .brand img{d
 .herocopy .kicker em{background:#808781}
 [data-chain-status=live] .herocopy .kicker em{background:#56d991}
 [data-chain-status=delayed] .herocopy .kicker em{background:#e7b75d}
+
+#walletReadStatus{overflow-wrap:anywhere;color:var(--muted);font-size:.84rem}

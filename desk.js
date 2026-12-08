@@ -36,7 +36,8 @@ async function refresh(){
  state=data;if(publicSite)renderPublic(state);else if(lotsChanged)renderLots();if(changed)renderOrders();$('#slots').textContent=fmt(state.unlocked);$('#minted').textContent=fmt(state.minted);if(!publicSite){const n=state.unlocked/128;$('#tide').textContent='Tide '+n+' / 73 · 128 lots per tide';[...stripes.children].forEach((el,i)=>el.classList.toggle('open',i<n));}
  if(contract && !document.hidden)await walletBalances();
 }
-let walletVersion=0;
+let walletVersion=0,authorizedAddress=null,wrongNetwork=false,switching=false;
+function walletChanged(){window.dispatchEvent(new Event('tid-wallet-change'))}
 const walletButton=$('#connect');
 function walletLabel(amount){
  walletButton.textContent=account.slice(0,6)+'…'+account.slice(-4)+' · '+amount+' TIDE';
@@ -52,28 +53,48 @@ async function walletBalances(){
 async function connect(interactive=true){
  const version=++walletVersion,provider=window.ethereum;
  if(publicSite&&$('#portfolio').open)$('#portfolio').close();
- account=null;contract=null;walletButton.title='';$('#balance').textContent='—';$('#credit').textContent='—';
+ account=null;contract=null;authorizedAddress=null;wrongNetwork=false;walletChanged();walletButton.title='';$('#balance').textContent='—';$('#credit').textContent='—';
  walletButton.disabled=true;walletButton.textContent=interactive?'Connecting…':'Connect wallet';
  try{
   if(!provider){if(interactive)throw Error('Open this page in an Ethereum wallet browser.');return}
-  const accounts=await provider.request({method:interactive?'eth_requestAccounts':'eth_accounts'});
+  let accounts=await provider.request({method:'eth_accounts'});
+  if(!accounts.length&&interactive){
+   switching=true;
+   try{accounts=await provider.request({method:'eth_requestAccounts'})}finally{switching=false}
+  }
   if(version!==walletVersion||!accounts.length)return;
-  const p=new ethers.BrowserProvider(provider);
-  if((await p.getNetwork()).chainId!==(publicSite?1n:31337n))throw Error(publicSite?'Switch to Ethereum mainnet':'Switch to local chain 31337');
+  authorizedAddress=ethers.getAddress(accounts[0]);
+  const target=publicSite?'0x1':'0x7a69';
+  const chain=await provider.request({method:'eth_chainId'});
   if(version!==walletVersion)return;
+  wrongNetwork=BigInt(chain)!==BigInt(target);
+  if(wrongNetwork){
+   walletChanged();
+   if(!interactive||!publicSite)throw Error(publicSite?'Switch to Ethereum mainnet':'Switch to local chain 31337');
+   switching=true;walletButton.textContent='Confirm network switch…';
+   try{await provider.request({method:'wallet_switchEthereumChain',params:[{chainId:target}]})}
+   finally{switching=false}
+   if(version!==walletVersion)return;
+   wrongNetwork=BigInt(await provider.request({method:'eth_chainId'}))!==BigInt(target);
+   if(wrongNetwork)throw Error('Select Ethereum mainnet in your wallet.');
+   accounts=await provider.request({method:'eth_accounts'});
+   if(!accounts.length)throw Error('Reconnect your wallet.');
+   authorizedAddress=ethers.getAddress(accounts[0]);
+  }
+  const p=new ethers.BrowserProvider(provider);
   if(!publicSite&&!state)await refresh();
   const token=publicSite?'0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f':state.token;
   if(await p.getCode(token)==='0x')throw Error('Contract unavailable on this network');
   const signer=await p.getSigner(accounts[0]);
   if(version!==walletVersion)return;
   account=accounts[0];contract=new ethers.Contract(token,abi,signer);
-  walletLabel('…');walletButton.title=account;await walletBalances();
- }catch(e){if(version===walletVersion){walletButton.title=e.shortMessage||e.message;walletButton.textContent=e.code===4001?'Connect wallet':walletButton.title;note(walletButton.title)}throw e}
- finally{if(version===walletVersion){walletButton.disabled=false;if(!account&&!walletButton.title)walletButton.textContent='Connect wallet';if(state)renderOrders()}}
+  walletLabel('…');walletButton.title=account;walletChanged();note('');await walletBalances();
+ }catch(e){if(version===walletVersion){walletButton.title=e.shortMessage||e.message;walletButton.textContent=wrongNetwork?'Switch to Ethereum mainnet':'Connect wallet';note(walletButton.title)}throw e}
+ finally{if(version===walletVersion){walletButton.disabled=false;if(!account&&!walletButton.title)walletButton.textContent='Connect wallet';if(state)renderOrders();walletChanged()}}
 }
 async function act(plan){if(busy)return;busy=true;try{if(!contract)await connect();const [summary,send]=plan();if(!confirm(summary+'\nNetwork gas is additional. Submit?'))return;const tx=await send();note('Submitted · '+tx.hash);await tx.wait();note('Confirmed · '+tx.hash);await refresh()}catch(e){note(e.shortMessage||e.message)}finally{busy=false}}
 walletButton.onclick=()=>{if(account&&publicSite){openPortfolio();return}connect().catch(()=>{})};
-for(const ev of ['accountsChanged','chainChanged'])window.ethereum?.on?.(ev,()=>connect(false).catch(()=>{}));
+for(const ev of ['accountsChanged','chainChanged'])window.ethereum?.on?.(ev,()=>{if(!switching)connect(false).catch(()=>{})});
 if(publicSite)connect(false).catch(()=>{});
 function purchase(rows){const subtotal=rows.reduce((n,r)=>n+ethers.parseEther(r.price),0n),fee=rows.reduce((n,r)=>n+ethers.parseEther(r.price)/50n,0n),total=subtotal+fee,units=rows.reduce((n,r)=>n+BigInt(r.amount),0n),ids=rows.map(r=>r.id);return ['Buy '+ids.length+' groups for '+fmt(units)+' TIDE, total '+ethers.formatEther(total)+' ETH including '+ethers.formatEther(fee)+' ETH buyer fee. Gas is separate. Orders: '+ids.join(', '),()=>contract.sweep(ids,{value:total})]}
 if(!publicSite){
