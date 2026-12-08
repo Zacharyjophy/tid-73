@@ -2,6 +2,8 @@
 
 Mine TIDE with a local GPU and submit claims to Ethereum mainnet. A separate local test network includes the web demo.
 
+The [official website](https://tid73.xyz) shows mainnet issuance, recent claims, TIDE balances and the market. The [holders directory](https://tid73.xyz/#holders) lists redeemed balances and claim senders separately.
+
 ## Ethereum mainnet
 
 | Contract | Current official address |

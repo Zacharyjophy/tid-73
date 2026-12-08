@@ -1,8 +1,9 @@
+const publicSite=document.documentElement.dataset.network==='mainnet';
 const $=s=>document.querySelector(s),note=s=>$('#notice').textContent=s;
 const abi=['function balanceOf(address) view returns(uint256)','function credit(address) view returns(uint256)','function withdraw()','function transfer(address,uint256) returns(bool)','function postGroups(uint128,uint128,uint8)','function cancelSale(uint256)','function sweep(uint256[]) payable'];
 let state,account,contract,busy=false;
 function route(){
- const page=['market','docs'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
+ const page=(publicSite?['market','docs','holders']:['market','docs']).includes(location.hash.slice(1))?location.hash.slice(1):'home';
  document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==page);
  document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);
 }
@@ -28,14 +29,15 @@ function renderOrders(){
  if(!state.sales.length)list.textContent='No open listings.';
 }
 async function refresh(){
- const data=await(await fetch('/state')).json(),changed=JSON.stringify(data.sales)!==JSON.stringify(state?.sales);
+ const data=await(await fetch(publicSite?'/state.json':'/state',{cache:'no-store'})).json(),changed=JSON.stringify(data.sales)!==JSON.stringify(state?.sales);
  const lotsChanged=JSON.stringify([data.localLots,data.offers])!==JSON.stringify([state?.localLots,state?.offers]);
- if(!state && data.nextSlot<data.unlocked){$('#slotids').value=data.nextSlot;$('#cmd').textContent='node client.mjs mine '+data.nextSlot}
- state=data;if(lotsChanged)renderLots();if(changed)renderOrders();$('#slots').textContent=fmt(state.unlocked);$('#minted').textContent=fmt(state.minted);const n=state.unlocked/128;$('#tide').textContent='Tide '+n+' / 73 · 128 lots per tide';[...stripes.children].forEach((el,i)=>el.classList.toggle('open',i<n));
+ if(!publicSite && !state && data.nextSlot<data.unlocked){$('#slotids').value=data.nextSlot;$('#cmd').textContent='node client.mjs mine '+data.nextSlot}
+ state=data;if(publicSite)renderPublic(state);else if(lotsChanged)renderLots();if(changed)renderOrders();$('#slots').textContent=fmt(state.unlocked);$('#minted').textContent=fmt(state.minted);const n=state.unlocked/128;$('#tide').textContent='Tide '+n+' / 73 · 128 lots per tide';[...stripes.children].forEach((el,i)=>el.classList.toggle('open',i<n));
  if(contract){const [b,c]=await Promise.all([contract.balanceOf(account),contract.credit(account)]);$('#balance').textContent=fmt(b);$('#credit').textContent=ethers.formatEther(c)}
 }
 async function connect(){if(!window.ethereum)throw Error('No Ethereum wallet detected. Open this page in a wallet-enabled browser.');
- const p=new ethers.BrowserProvider(window.ethereum);await p.send('eth_requestAccounts',[]);if((await p.getNetwork()).chainId!==31337n)throw Error('Switch to local chain 31337.');await refresh();
+ const p=new ethers.BrowserProvider(window.ethereum);await p.send('eth_requestAccounts',[]);if((await p.getNetwork()).chainId!==(publicSite?1n:31337n))throw Error(publicSite?'Switch to Ethereum mainnet.':'Switch to local chain 31337.');await refresh();
+ if(publicSite && state.token!=='0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f')throw Error('Mainnet contract mismatch.');
  if(await p.getCode(state.token)==='0x')throw Error('Contract missing on the connected RPC.');const signer=await p.getSigner();account=await signer.getAddress();contract=new ethers.Contract(state.token,abi,signer);$('#connect').textContent=account.slice(0,6)+'…'+account.slice(-4);renderOrders();await refresh()}
 async function act(plan){if(busy)return;busy=true;try{if(!contract)await connect();const [summary,send]=plan();if(!confirm(summary+'\nNetwork gas is additional. Submit?'))return;const tx=await send();note('Submitted · '+tx.hash);await tx.wait();note('Confirmed · '+tx.hash);await refresh()}catch(e){note(e.shortMessage||e.message)}finally{busy=false}}
 $('#connect').onclick=()=>connect().catch(e=>note(e.message));for(const ev of ['accountsChanged','chainChanged'])window.ethereum?.on?.(ev,()=>location.reload());
@@ -46,6 +48,10 @@ function quote(){const f=new FormData($('#post')),g=BigInt(f.get('groups')),n=Bi
 $('#post').oninput=()=>{try{$('#postSum').textContent=quote().summary}catch{$('#postSum').textContent='Enter a quantity and price to see the total.'}};
 $('#post').onsubmit=e=>{e.preventDefault();act(()=>{const {g,n,v,summary}=quote();return [summary,()=>contract.postGroups(n,v,g)]})};
 $('#withdraw').onclick=()=>act(()=>['Withdraw all proceeds to '+account,()=>contract.withdraw()]);
+if(publicSite){
+ async function update(){try{await refresh()}catch{document.querySelector('#sync').textContent='Chain update unavailable. Retrying…'}setTimeout(update,15000)}
+ update();
+}else{
 $('#slotids').oninput=()=>$('#cmd').textContent='node client.mjs mine '+$('#slotids').value;
 const autoMine=$('#autoMine');
 autoMine.onchange=()=>{for(const id of ['#slotLabel','#slotids'])$(id).hidden=autoMine.checked};
@@ -62,6 +68,7 @@ $('#mineBtn').onclick=async()=>{try{
 }catch(e){$('#job').textContent=e.message}};
 $('#stopBtn').onclick=()=>miningRequest({action:'stop'}).catch(e=>note(e.message));
 async function poll(){try{await refresh();const j=await(await fetch('/mining')).json();$('#device').textContent=j.devices.length?'GPU · '+j.devices.join(' / '):'No compatible OpenCL GPU detected.';$('#mineBtn').disabled=j.running||!j.devices.length;$('#stopBtn').hidden=!j.running;autoMine.disabled=j.running;$('#job').textContent=j.message}catch{note('Node unavailable. Check the local service.')}setTimeout(poll,1200)}poll();
+}
 let lotPending=false;
 async function lotAction(action,slot,price,sequence){
  if(lotPending)return;

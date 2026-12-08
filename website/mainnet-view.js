@@ -1,0 +1,45 @@
+const holderSearch=document.querySelector('#findHolder');
+let publicState,holderPage=0,showSenders=false;
+const number=n=>Number(n).toLocaleString('en-US');
+function explorer(kind,value,text){
+ const a=document.createElement('a');a.href='https://etherscan.io/'+kind+'/'+value;a.textContent=text;a.target='_blank';a.rel='noopener';return a;
+}
+function holders(){
+ if(!publicState)return;
+ const source=showSenders?(publicState.claimSenders||[]):publicState.holders;
+ document.querySelector('#ledgerCaption').textContent=showSenders?'Distinct transaction senders and their confirmed claims. Lot ownership can change after a claim.':'Positive TIDE balances at the indexed block.';
+ const rows=source.filter(([a])=>a.includes(holderSearch.value.trim().toLowerCase()));
+ const pages=Math.max(1,Math.ceil(rows.length/20));holderPage=Math.min(holderPage,pages-1);
+ const list=document.querySelector('#holderPage');list.replaceChildren();
+ if(!rows.length)list.textContent=source.length?'No matching addresses.':showSenders?'No confirmed claims yet.':'No redeemed TIDE balances at this block.';
+ for(const [address,amount] of rows.slice(holderPage*20,holderPage*20+20)){
+  const row=document.createElement('div');row.className='ledger';row.append(explorer('address',address,address),number(amount)+(showSenders?' claims':' TIDE'));list.append(row);
+ }
+ document.querySelector('#pageNumber').textContent=(holderPage+1)+' / '+pages;
+ document.querySelector('#prevPage').disabled=holderPage===0;document.querySelector('#nextPage').disabled=holderPage+1>=pages;
+}
+for(const [id,mode] of [['#viewHolders',false],['#viewMiners',true]])document.querySelector(id).onclick=()=>{
+ showSenders=mode;holderPage=0;document.querySelector('#viewHolders').setAttribute('aria-pressed',String(!mode));document.querySelector('#viewMiners').setAttribute('aria-pressed',String(mode));holders()
+};
+holderSearch.oninput=()=>{holderPage=0;holders()};
+document.querySelector('#prevPage').onclick=()=>{holderPage--;holders()};
+document.querySelector('#nextPage').onclick=()=>{holderPage++;holders()};
+function renderPublic(data){
+ const previous=publicState;publicState=data;
+ document.querySelector('#sync').textContent=(Date.now()/1000-data.timestamp>180?'Last indexed':'Ethereum')+' · Block '+number(data.block)+' · '+new Date(data.timestamp*1000).toLocaleTimeString('en-GB',{timeZone:'UTC'})+' UTC';
+ if(previous?.block===data.block)return;
+ document.querySelector('#claims').textContent=number(data.claims);
+ document.querySelector('#holdersCount').textContent=number(data.holders.length);
+ document.querySelector('#percent').textContent=(100*data.claims/9344).toFixed(2)+'% claimed';
+ document.querySelector('#progress').value=data.claims;
+ const list=document.querySelector('#recent');list.replaceChildren();
+ for(const item of data.recent){const r=document.createElement('div');r.className='ledger';r.append('Lot #'+number(item.slot),explorer('tx',item.tx,'Block '+number(item.block)+' ↗'));list.append(r)}
+ if(!data.recent.length)list.textContent='Awaiting the first confirmed claim.';
+ holders();countdown();
+}
+function countdown(){
+ if(!publicState)return;
+ const {start,unlocked,claims}=publicState,remain=Math.max(0,start+unlocked/128*900-Math.floor(Date.now()/1000));
+ document.querySelector('#nextTide').textContent=number(unlocked-claims)+' open slots · '+(unlocked===9344?'All tides unlocked':remain?'Next tide in '+Math.floor(remain/60)+'m '+String(remain%60).padStart(2,'0')+'s':'Awaiting next indexed block');
+}
+setInterval(countdown,1000);
