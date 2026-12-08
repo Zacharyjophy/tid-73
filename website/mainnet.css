@@ -36,3 +36,11 @@ header .brand{display:inline-flex;align-items:center;gap:9px}header .brand img{d
 [data-chain-status=delayed] .herocopy .kicker em{background:#e7b75d}
 
 #walletReadStatus{overflow-wrap:anywhere;color:var(--muted);font-size:.84rem}
+#tokenMeter .meterTrack{position:relative;height:12px}
+#tokenMeter .meterTrack i{position:absolute;inset:0}
+#tokenMeter .claimedFill,.issuanceKey div:nth-child(2) dt::before{background:repeating-linear-gradient(120deg,#dda65b 0 3px,#b47b39 3px 5px)}
+#tokenMeter .mintedFill,.issuanceKey div:first-child dt::before{background:#62d99c}
+.issuanceKey{display:flex;flex-wrap:wrap;gap:.8rem 2rem;margin:1rem 0 0}
+.issuanceKey dt{color:var(--muted);font-size:.8rem}
+.issuanceKey dt::before{display:inline-block;content:"";width:.65rem;height:.65rem;border-radius:2px;margin-right:.45rem}
+.issuanceKey dd{margin:.3rem 0 0 1.1rem;font:500 .9rem var(--mono);font-variant-numeric:tabular-nums}

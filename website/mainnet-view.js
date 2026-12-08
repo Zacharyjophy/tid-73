@@ -36,7 +36,16 @@ function renderPublic(data){
  document.querySelector('#claims').textContent=number(data.claims);
  document.querySelector('#holdersCount').textContent=number(data.holders.length);
  renderMeter('#miningMeter',data.unlocked);
- renderMeter('#tokenMeter',Number(data.minted));
+ const claimedUnits=Number(data.claims)*1000;
+ const mintedUnits=Number(data.minted);
+ renderMeter('#tokenMeter',claimedUnits);
+ const issuance=document.querySelector('#tokenMeter');
+ const track=issuance.querySelector('.meterTrack');
+ const pendingUnits=claimedUnits-mintedUnits;
+ issuance.querySelector('.mintedFill').style.transform='scaleX('+mintedUnits/Number(track.getAttribute('aria-valuemax'))+')';
+ issuance.querySelector('#issuedMinted').textContent=number(mintedUnits)+' TIDE';
+ issuance.querySelector('#issuedPending').textContent=number(pendingUnits)+' TIDE';
+ track.setAttribute('aria-valuetext',number(mintedUnits)+' TIDE minted to wallets, '+number(pendingUnits)+' TIDE awaiting redemption');
  document.querySelector('#minerWallets').textContent=data.claimSenders?number(data.claimSenders.length):'—';
  const list=document.querySelector('#recent');list.replaceChildren();
  for(const item of data.recent){const r=document.createElement('div');r.className='ledger';r.append('Lot #'+number(item.slot),explorer('tx',item.tx,'Block '+number(item.block)+' ↗'));list.append(r)}
