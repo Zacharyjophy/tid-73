@@ -239,7 +239,10 @@ function assetCard(address,asset){
  const progress=document.createElement('div');
  progress.className='miniMining';
  progress.innerHTML='<div class="miniHead"><span>Mining progress</span><strong></strong></div><div class="miniRail" aria-hidden="true"><i></i><i></i></div><div class="miniLegend"><span></span><span></span></div><small></small>';
- card.append(progress);
+ const slots=document.createElement('div');
+ slots.className='miniMining miniSlots';
+ slots.innerHTML='<div class="miniHead"><span>Slots open</span><strong>—</strong></div><div class="miniRail" aria-hidden="true"><i></i></div><small class="unlockClock"></small>';
+ card.append(slots,progress);
  const command='npm run mainnet -- mine --asset '+asset.symbol;
  const code=document.createElement('code');code.textContent=command;card.append(code);
  const actions=document.createElement('div');actions.className='assetCopyActions';
@@ -250,11 +253,22 @@ function assetCard(address,asset){
  card.append(actions);return card;
 }
 function updateMiningCard(card,asset,timestamp){
- const box=card.querySelector('.miniMining'),status=box.querySelector('strong');
+ const box=card.querySelector('.miniMining:not(.miniSlots)'),status=box.querySelector('strong');
  if(!Number.isInteger(asset.claims)||!Number.isInteger(asset.redeemedLots)||!asset.unitsPerLot||!asset.start){
   status.textContent='Awaiting index';return;
  }
  const cap=9344,unlocked=Math.min(cap,128*(1+Math.floor((timestamp-asset.start)/900)));
+ const slots=card.querySelector('.miniSlots');
+ slots.querySelector('strong').textContent=number(unlocked)+' / '+number(cap)+' · '+(100*unlocked/cap).toFixed(1)+'%';
+ slots.querySelector('i').style.transform='scaleX('+unlocked/cap+')';
+ const clock=slots.querySelector('.unlockClock');
+ if(unlocked===cap){
+  delete clock.dataset.nextUnlock;
+  clock.textContent='All slots unlocked';
+ }else{
+  clock.dataset.nextUnlock=String(Number(asset.start)+(unlocked/128)*900);
+  updateUnlockClock(clock,Math.floor(Date.now()/1000));
+ }
  const claimed=asset.claims,redeemed=asset.redeemedLots,available=unlocked-claimed;
  status.textContent=claimed===cap?'Mining complete':available>0?'Open for mining':'Awaiting next unlock';
  const rail=box.querySelectorAll('i');
@@ -265,6 +279,15 @@ function updateMiningCard(card,asset,timestamp){
  labels[1].textContent=(BigInt(claimed-redeemed)*units).toLocaleString('en-US')+' pending redemption';
  box.querySelector('small').textContent=number(claimed)+' / '+number(cap)+' lots claimed · '+number(available)+' available';
 }
+function updateUnlockClock(clock,now){
+ const remaining=Number(clock.dataset.nextUnlock)-now;
+ clock.textContent=remaining>0?'Next 128 slots in '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'Awaiting indexed block';
+}
+setInterval(()=>{
+ if(location.hash!=='#launchpad'||document.hidden)return;
+ const now=Math.floor(Date.now()/1000);
+ for(const clock of assetDirectory.querySelectorAll('[data-next-unlock]'))updateUnlockClock(clock,now);
+},1000);
 async function syncAssetDirectory(){
  if(location.hash!=='#launchpad'||document.hidden||directoryBusy)return;
  directoryBusy=true;

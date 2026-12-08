@@ -99,3 +99,6 @@ section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
 .miniMining small{display:block;color:var(--muted);margin-top:5px}
 .volumeRankTitle{margin:22px 0 0}
 @media(prefers-reduced-motion:no-preference){.miniRail i{transition:transform .3s ease-out}}
+.miniSlots .miniRail i{background:#62d99c}
+.miniSlots .unlockClock{font-variant-numeric:tabular-nums}
+.miniSlots+.miniMining{margin-top:12px}
