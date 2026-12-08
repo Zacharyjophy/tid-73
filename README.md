@@ -1,6 +1,6 @@
 # TID-73 | Ethereum Tide Protocol
 
-Mine locally, trade an unredeemed lot, or redeem it into TIDE. This repository runs a local Ethereum test network.
+Mine TIDE with a local GPU and submit claims to Ethereum mainnet. A separate local test network includes the web demo.
 
 ## Ethereum mainnet
 
@@ -9,7 +9,7 @@ Mine locally, trade an unredeemed lot, or redeem it into TIDE. This repository r
 | TID-73 registry | [0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2](https://etherscan.io/address/0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2) |
 | TIDE asset and marketplace | [0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f](https://etherscan.io/address/0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f) |
 
-The [deployment transaction](https://etherscan.io/tx/0x0b5d221a049d98a071b989701d36a9413839bdd433f159576f976c0fdf8190ec) created both contracts at block 26584211. Work per stage starts at 2^36 and increases by 2^28 per slot. The CLI quick start below uses a local network and test ETH.
+The [deployment transaction](https://etherscan.io/tx/0x0b5d221a049d98a071b989701d36a9413839bdd433f159576f976c0fdf8190ec) created both contracts at block 26584211. Work per stage starts at 2^36 and increases by 2^28 per slot. The mainnet CLI below targets this deployment.
 
 ### Previous deployments
 
@@ -27,7 +27,31 @@ The [original registry](https://etherscan.io/address/0xf8299a9F51F2BfC2BA18a171f
 | CLI and signing | [client.mjs](client.mjs), [protocol.mjs](protocol.mjs) |
 | Local node and web interface | [lab.mjs](lab.mjs), [index.html](index.html), [desk.js](desk.js), [terminal.css](terminal.css) |
 
-## Quick start
+## Mainnet quick start
+
+Install Git, Node.js 22 or later, Python 3.11 and a compatible OpenCL GPU driver. Clone the repository and enter it:
+
+    git clone https://github.com/Zacharyjophy/tid-73.git
+    cd tid-73
+    python -m venv .venv
+
+Activate the environment with `.\.venv\Scripts\Activate.ps1` on Windows PowerShell or `source .venv/bin/activate` on Linux. Install the dependencies and check the device and network:
+
+    python -m pip install -r requirements.txt
+    npm ci
+    python miner.py check
+    npm run mainnet -- status
+    npm run mainnet -- wallet
+
+Back up the encrypted wallet file and password. Fund the printed address with ETH on Ethereum mainnet for gas. To use an existing Ethereum V3 keystore, set TID_KEYSTORE to its path and skip wallet creation. TID_RPC_URL can point to your own Ethereum mainnet RPC.
+
+    npm run mainnet -- mine
+
+Keep the terminal open. One run selects one unlocked slot, opens its tide if needed, searches four work stages and submits the claim. Opening a tide and claiming cost gas. Another miner can win the slot first. Record the slot number. Run again to mine another slot, or use `npm run mainnet -- mine SLOT` to select a slot yourself.
+
+To redeem a confirmed lot for 1,000 TIDE, run `npm run mainnet -- redeem SLOT` with its slot number. Redemption uses gas. This CLI derives lot keys from the mining wallet and redeems to that same account. Its original encrypted keystore and password are sufficient to recover these lot keys.
+
+## Local demo quick start
 Install Node 22+, Python 3.11, a vendor OpenCL driver and an OpenCL GPU. Create and activate a Python virtual environment in the repository.
 
     python -m venv .venv
@@ -49,3 +73,4 @@ On first start the local service deploys the registry and TIDE. Mine a slot from
 The miner selects OpenCL GPUs by capability, without a model allowlist. On every device it compiles the mining kernel and compares GPU output against SHA-256 reference results before scheduling jobs. Run `python miner.py check` to see each detected GPU, driver, and result. A mixed machine can mine on the devices that pass. The GeForce RTX 4070 SUPER has been tested locally. Other GeForce, RTX workstation, and data-center models need the same test on their actual driver. CPU OpenCL devices are excluded.
 
 GPU detection is local. Claims require four valid work nonces bound to the submitting Ethereum account. The contract accepts valid work regardless of hardware and requires no device certificate. Multiple devices can mine for one wallet.
+

@@ -1,4 +1,5 @@
 import os
+import sys
 import argparse, concurrent.futures, hashlib, json, secrets, time
 from pathlib import Path
 import numpy as np
@@ -79,7 +80,7 @@ if __name__=="__main__":
     if not ds:raise SystemExit("No compatible OpenCL GPU. Run miner.py check for diagnostics.")
     if a.mode=="devices":print(json.dumps([d.name for d in ds]));quit()
     if not 1<=a.seconds<=3600 or not 1024<=a.batch<=1<<25:raise SystemExit("invalid arguments")
-    jobs=json.loads(Path(a.jobs).read_text(encoding="utf-8-sig")) if a.mode=="mine" else [[0,"00"*32,2**38]]*len(ds)
+    jobs=json.loads(sys.stdin.read() if a.jobs=="-" else Path(a.jobs).read_text(encoding="utf-8-sig")) if a.mode=="mine" else [[0,"00"*32,2**38]]*len(ds)
     with concurrent.futures.ThreadPoolExecutor(len(ds)) as pool:
         fs=[pool.submit(run,d,jobs[i::len(ds)],a.seconds if a.mode=="bench" else 0,a.batch,a.lane,a.lanes) for i,d in enumerate(ds) if jobs[i::len(ds)]]
         print(json.dumps([r for f in fs for r in f.result()]))
