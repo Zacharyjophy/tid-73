@@ -6,12 +6,14 @@ Mine locally, trade an unredeemed lot, or redeem it into TIDE. This repository r
 
 | Contract | Current official address |
 | --- | --- |
-| TID-73 registry | [0x333Adc7F0C8381CD53F4d91BFD1194796429f092](https://etherscan.io/address/0x333Adc7F0C8381CD53F4d91BFD1194796429f092) |
-| TIDE asset and marketplace | [0x55717937133bae351d2b8FfD632c0b2C3eeEa548](https://etherscan.io/address/0x55717937133bae351d2b8FfD632c0b2C3eeEa548) |
+| TID-73 registry | [0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2](https://etherscan.io/address/0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2) |
+| TIDE asset and marketplace | [0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f](https://etherscan.io/address/0xA5e5D8239144c7dFf50A5e75C414b9AC79C44b8f) |
 
-The [deployment transaction](https://etherscan.io/tx/0xa265e15f8ef998feee8e40a68a5a404f14a988c587f2bfc561a80fc4502e8241) created both contracts at block 26584181. Work per stage starts at 2^36 and increases by 2^28 per slot. The CLI quick start below uses a local network and test ETH.
+The [deployment transaction](https://etherscan.io/tx/0x0b5d221a049d98a071b989701d36a9413839bdd433f159576f976c0fdf8190ec) created both contracts at block 26584211. Work per stage starts at 2^36 and increases by 2^28 per slot. The CLI quick start below uses a local network and test ETH.
 
-### Previous deployment
+### Previous deployments
+
+The earlier low-difficulty [registry](https://etherscan.io/address/0x333Adc7F0C8381CD53F4d91BFD1194796429f092) and [TIDE asset](https://etherscan.io/address/0x55717937133bae351d2b8FfD632c0b2C3eeEa548) remain on Ethereum. The current addresses above were deployed by 0x730A8862Af643A63948cD7b39c5d0E0A94DE687f.
 
 The [original registry](https://etherscan.io/address/0xf8299a9F51F2BfC2BA18a171fdF1D52AF562275B) and [original TIDE](https://etherscan.io/address/0x9A18B5DfCA3053180a58DEe05Eb1aDd0Ced3D1AD) remain accessible. Balances, lot keys and listings are specific to each deployment. There is no automatic migration.
 
