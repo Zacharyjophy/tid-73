@@ -39,12 +39,16 @@
   el('tradeSymbol').textContent=asset.symbol;
   const locked=lockSet(),list=listingBook().sort(sortPrice);
   el('assetCards').replaceChildren();
-  for(const [address,data] of Object.entries(snapshot.assets)){
+  const ranked=Object.entries(snapshot.assets).sort(([a,x],[b,y])=>{
+   const difference=BigInt(y.volumeWei)-BigInt(x.volumeWei);
+   return difference>0n?1:difference<0n?-1:a.localeCompare(b);
+  });
+  for(const [index,[address,data]] of ranked.entries()){
    const offers=Object.values(data.orders);
    const floor=offers.reduce((best,o)=>!best||sortPrice(o,best)<0?o:best,null);
    const button=node('button','','assetTile');button.disabled=working;
    button.setAttribute('aria-pressed',String(address===selected));
-   button.append(node('strong',data.symbol),node('span',offers.length+' open groups'),node('small','Lowest ask per token'),node('b',floor?unitPrice(floor)+' ETH':'—'),
+   button.append(node('small','Rank #'+(index+1)),node('strong',data.symbol),node('span',offers.length+' open groups'),node('small','Lowest ask per token'),node('b',floor?unitPrice(floor)+' ETH':'—'),
     node('small','Lifetime volume'),node('b',eth(data.volumeWei)+' ETH'),node('small',data.filled+' groups sold'));
    button.onclick=()=>{selected=address;limit=24;walletSeen='';status('');render();balances()};el('assetCards').append(button);
   }

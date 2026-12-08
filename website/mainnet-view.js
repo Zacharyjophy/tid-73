@@ -236,6 +236,10 @@ function assetCard(address,asset){
  const title=document.createElement('h4');title.textContent=asset.symbol;
  const link=explorer('address',address,address.slice(0,8)+'…'+address.slice(-6)+' ↗');link.title=address;
  head.append(title,link);card.append(head);
+ const progress=document.createElement('div');
+ progress.className='miniMining';
+ progress.innerHTML='<div class="miniHead"><span>Mining progress</span><strong></strong></div><div class="miniRail" aria-hidden="true"><i></i><i></i></div><div class="miniLegend"><span></span><span></span></div><small></small>';
+ card.append(progress);
  const command='npm run mainnet -- mine --asset '+asset.symbol;
  const code=document.createElement('code');code.textContent=command;card.append(code);
  const actions=document.createElement('div');actions.className='assetCopyActions';
@@ -244,6 +248,22 @@ function assetCard(address,asset){
   button.setAttribute('aria-label',label+' for '+asset.symbol);button.onclick=()=>copyAssetValue(button,value);actions.append(button);
  }
  card.append(actions);return card;
+}
+function updateMiningCard(card,asset,timestamp){
+ const box=card.querySelector('.miniMining'),status=box.querySelector('strong');
+ if(!Number.isInteger(asset.claims)||!Number.isInteger(asset.redeemedLots)||!asset.unitsPerLot||!asset.start){
+  status.textContent='Awaiting index';return;
+ }
+ const cap=9344,unlocked=Math.min(cap,128*(1+Math.floor((timestamp-asset.start)/900)));
+ const claimed=asset.claims,redeemed=asset.redeemedLots,available=unlocked-claimed;
+ status.textContent=claimed===cap?'Mining complete':available>0?'Open for mining':'Awaiting next unlock';
+ const rail=box.querySelectorAll('i');
+ rail[0].style.transform='scaleX('+claimed/cap+')';
+ rail[1].style.transform='scaleX('+redeemed/cap+')';
+ const labels=box.querySelectorAll('.miniLegend span'),units=BigInt(asset.unitsPerLot);
+ labels[0].textContent=(BigInt(redeemed)*units).toLocaleString('en-US')+' minted';
+ labels[1].textContent=(BigInt(claimed-redeemed)*units).toLocaleString('en-US')+' pending redemption';
+ box.querySelector('small').textContent=number(claimed)+' / '+number(cap)+' lots claimed · '+number(available)+' available';
 }
 async function syncAssetDirectory(){
  if(location.hash!=='#launchpad'||document.hidden||directoryBusy)return;
@@ -255,6 +275,7 @@ async function syncAssetDirectory(){
   if(entries.some(([address,asset])=>!ethers.isAddress(address)||!/^[A-Z]{3,8}$/.test(asset.symbol)))throw Error();
   const key=JSON.stringify(entries.map(([address,asset])=>[address,asset.symbol]));
   if(directoryKey!==key){assetDirectory.replaceChildren(...entries.map(([address,asset])=>assetCard(address,asset)));directoryKey=key}
+  entries.forEach(([,asset],i)=>updateMiningCard(assetDirectory.children[i],asset,data.timestamp));
   directoryState.textContent=entries.length+' registered '+(entries.length===1?'asset':'assets')+' · Block '+number(data.block);
  }catch{directoryState.textContent=directoryKey?'Showing the last received asset list. Retrying…':'Asset list unavailable. Retrying…'}
  finally{directoryBusy=false}

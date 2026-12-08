@@ -88,3 +88,14 @@ section[data-page="market"]{padding-top:clamp(20px,3vw,36px)}
 .assetCopyActions{display:flex;flex-wrap:wrap;gap:8px}
 #copyStatus{display:block;margin-top:10px;color:#b5eed0}
 @media(max-width:720px){.launchWorkspace{grid-template-columns:1fr}.launchFields{gap:12px}.launchDirectory{margin-top:28px}.assetCopyActions button{padding:10px}}
+.miniMining{margin:16px 0 0;font-size:.8rem;font-variant-numeric:tabular-nums}
+.miniHead,.miniLegend{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 14px}
+.miniHead{justify-content:space-between}.miniHead strong{font-size:.8rem;font-weight:500}
+.miniRail{height:6px;position:relative;background:#28312b;border-radius:3px;overflow:hidden;margin:9px 0}
+.miniRail i{position:absolute;inset:0;transform:scaleX(0);transform-origin:left;background:#daa45a}
+.miniRail i+i{background:#62d99c}
+.miniLegend span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:2px;background:#62d99c;margin-right:5px}
+.miniLegend span+span::before{background:#daa45a}
+.miniMining small{display:block;color:var(--muted);margin-top:5px}
+.volumeRankTitle{margin:22px 0 0}
+@media(prefers-reduced-motion:no-preference){.miniRail i{transition:transform .3s ease-out}}

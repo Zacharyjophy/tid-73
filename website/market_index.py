@@ -3,16 +3,25 @@ import json
 import os
 import time
 from pathlib import Path
-from indexer import CLOSED, FIRST, POSTED, SITE, ZERO, rpc, save
+from indexer import CLOSED, FOUND, FIRST, POSTED, SITE, ZERO, rpc, save
 
 REGISTRY = '0x2aba65ce5616d979e336c2b910617c4c74692db9'
 TIDE = '0xa5e5d8239144c7dff50a5e75c414b9ac79c44b8f'
 ISSUED = '0xdb5223e0ef73693915cdacfaee2c7f4d083e9fdf265bf378e800d75a4248498c'
-CHECKPOINT = Path(os.environ.get('TID_DATA_DIR', '/var/lib/tid73')) / 'market-paid-registry-checkpoint.json'
+CHECKPOINT = Path(os.environ.get('TID_DATA_DIR', '/var/lib/tid73')) / 'market-mining-checkpoint.json'
 
 
 def logs(addresses, topics, start, end):
     return rpc('eth_getLogs', [dict(address=addresses, topics=[topics], fromBlock=hex(start), toBlock=hex(end))])
+
+
+REDEEMED = '0xa779c6b617217cffe58184e2af6c96f51d1858f3de69cb4cd39d71f243ca43c9'
+
+
+def new_asset(address, symbol, reward, block):
+    start = int(rpc('eth_call', [dict(to=address, data='0xbe9a6555'), hex(block)]), 16)
+    return dict(symbol=symbol, orders={}, volumeWei='0', filled=0, recent=[],
+                start=start, unitsPerLot=str(reward), claims=0, redeemedLots=0)
 
 
 def apply_order(asset, event):
@@ -40,7 +49,7 @@ def update():
     if state and rpc('eth_getBlockByNumber', [hex(state['block']), False])['hash'] != state['hash']:
         state = None
     if state is None:
-        state = dict(block=FIRST - 1, assets={TIDE: dict(symbol='TIDE', orders={}, volumeWei='0', filled=0, recent=[])})
+        state = dict(block=FIRST - 1, assets={TIDE: new_asset(TIDE, 'TIDE', 1000, end)})
     output = SITE / 'market.json'
     if state['block'] == end and output.exists():
         return
@@ -54,12 +63,19 @@ def update():
             length = int.from_bytes(raw[offset:offset+32], 'big')
             symbol = raw[offset+32:offset+32+length].decode('ascii')
             address = '0x' + event['topics'][1][-40:]
-            book[address] = dict(symbol=symbol, orders={}, volumeWei='0', filled=0, recent=[])
+            book[address] = new_asset(address, symbol, int.from_bytes(raw[32:64], 'big'), last)
         addresses = list(book)
         for i in range(0, len(addresses), 32):
-            events = logs(addresses[i:i+32], [POSTED, CLOSED], start, last)
+            events = logs(addresses[i:i+32], [POSTED, CLOSED, FOUND, REDEEMED], start, last)
             for event in sorted(events, key=lambda e: (int(e['blockNumber'], 16), int(e['logIndex'], 16))):
-                apply_order(book[event['address'].lower()], event)
+                asset = book[event['address'].lower()]
+                kind = event['topics'][0]
+                if kind == FOUND:
+                    asset['claims'] += 1
+                elif kind == REDEEMED:
+                    asset['redeemedLots'] += 1
+                else:
+                    apply_order(asset, event)
         if rpc('eth_getBlockByNumber', [hex(last), False])['hash'] != block['hash']:
             raise ValueError('Chain changed during sync')
         state.update(block=last, hash=block['hash'], timestamp=int(block['timestamp'], 16))
