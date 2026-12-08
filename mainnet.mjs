@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {checkClaimWindow} from './claim-window.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
@@ -104,6 +105,7 @@ async function run() {
         if(owner===key.root){await redeemClaim();return;}
         if(action==='redeem')throw Error('No redeemable lot for this wallet and slot.');
         if(owner!==E.ZeroHash)throw Error('Slot already occupied.');
+        await checkClaimWindow(provider,asset,wallet.address,start);
         const tide=Math.floor(slot/128);
         const needsOpen=await c.anchor(tide)===E.ZeroHash;
         // A valid result is needed for an exact claim estimate. Budget before hashing,
@@ -133,6 +135,7 @@ async function run() {
             fs.renameSync(temp,proofPath);
         }
         console.log('Proof saved. Retry this slot with: npm run mainnet -- mine '+slot);
+        await checkClaimWindow(provider,asset,wallet.address,start);
         await send(c.claim,[slot,key.root,proof.nonces]);
         if(await c.owner(slot)!==key.root)throw Error('Could not confirm lot ownership.');
         await redeemClaim();
