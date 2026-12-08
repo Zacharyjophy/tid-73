@@ -4,6 +4,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as E from 'ethers';
+import {recoverSaved,recoverOnChain} from './recovery.mjs';
 import {artifact, factory, sign} from './protocol.mjs';
 
 const REGISTRY = '0xf80cC5c414c690EAe6D78822bBBD6bda4f7990B2';
@@ -43,7 +44,7 @@ async function run() {
         console.log('Mining wallet:', wallet.address, '\nBack up the encrypted file and password:', keystore);
         return;
     }
-    if (!['status','mine','redeem'].includes(action)) throw Error('Commands: status | wallet | mine [slot] | redeem <slot>');
+    if (!['status','mine','redeem','recover'].includes(action)) throw Error('Commands: status | wallet | mine [slot] | recover | redeem <slot>');
     const provider = new E.JsonRpcProvider(process.env.TID_RPC_URL || 'https://ethereum-rpc.publicnode.com');
     try {
         if ((await provider.getNetwork()).chainId !== 1n) throw Error('Ethereum mainnet required.');
@@ -61,6 +62,8 @@ async function run() {
         const wallet = (await E.Wallet.fromEncryptedJson(fs.readFileSync(keystore,'utf8'),password())).connect(provider);
         const c = asset.connect(wallet);
         async function send(method,args) {
+            const counts=await Promise.all(['latest','pending'].map(tag=>provider.getTransactionCount(wallet.address,tag)));
+            if(counts[0]!==counts[1]) throw Error('Wallet has a pending transaction. Retry after confirmation.');
             const gas = await method.estimateGas(...args);
             const fees = await provider.getFeeData();
             const limit = gas*12n/10n;
@@ -71,19 +74,7 @@ async function run() {
             console.log('Transaction:',tx.hash);
             return await tx.wait();
         }
-        let slot = Number(slotArg);
-        if(action==='mine' && slotArg===undefined){
-            const offset=crypto.randomInt(Math.min(128,unlocked));
-            for(let i=0;i<unlocked;i++){
-                const candidate=Math.floor(i/128)*128+(offset+i)%128;
-                if(await c.owner(candidate)===E.ZeroHash){slot=candidate;break}
-            }
-            if(!Number.isInteger(slot)) throw Error('All unlocked slots are occupied.');
-        }
-        const key=lotKey(wallet,slot);
-        const owner=await c.owner(slot);
-        console.log('Wallet:',wallet.address,'| Slot:',slot);
-        async function redeemClaim(){
+        async function redeemClaim(slot,key){
             console.log('Claim confirmed. Redemption pending. To resume: npm run mainnet -- redeem '+slot);
             const [sequence,units,quotedMessage]=await Promise.all([
                 c.sequence(slot), c.unitsPerLot(), c.redeemMessage(slot,wallet.address)
@@ -101,7 +92,29 @@ async function run() {
             if(!minted)throw Error('Redemption receipt is missing the expected token mint: '+receipt.hash);
             console.log('Confirmed: 1,000 TIDE minted to',wallet.address,'in',receipt.hash);
         }
-        if(owner===key.root){await redeemClaim();return;}
+        const proofDir=path.join(os.homedir(),'.tid73','work','1',TIDE,wallet.address);
+        fs.mkdirSync(proofDir,{recursive:true,mode:0o700});
+        if(action==='mine' || action==='recover'){
+            await recoverSaved({dir:proofDir,unlocked,asset:c,deriveKey:slot=>lotKey(wallet,slot),send,redeem:redeemClaim});
+            if(action==='recover'){
+                await recoverOnChain({asset:c,first:26584211,last:block.number,deriveKey:slot=>lotKey(wallet,slot),redeem:redeemClaim});
+                return;
+            }
+        }
+        let slot = Number(slotArg);
+        if(action==='mine' && slotArg===undefined){
+            const offset=crypto.randomInt(Math.min(128,unlocked));
+            for(let i=0;i<unlocked;i++){
+                const candidate=Math.floor(i/128)*128+(offset+i)%128;
+                if(await c.owner(candidate)===E.ZeroHash){slot=candidate;break}
+            }
+            if(!Number.isInteger(slot)) throw Error('All unlocked slots are occupied.');
+        }
+        const key=lotKey(wallet,slot);
+        const owner=await c.owner(slot);
+        console.log('Wallet:',wallet.address,'| Slot:',slot);
+        if(owner===key.root){await redeemClaim(slot,key);return;}
+        if(action==='mine' && slotArg!==undefined && BigInt(owner)===1n && fs.existsSync(path.join(proofDir,slot+'.json'))){console.log('Slot already redeemed:',slot);return;}
         if(action==='redeem')throw Error('No redeemable lot for this wallet and slot.');
         if(owner!==E.ZeroHash)throw Error('Slot already occupied.');
         const tide=Math.floor(slot/128);
@@ -114,8 +127,6 @@ async function run() {
         const balance=await provider.getBalance(wallet.address,'pending');
         console.log('Estimated ETH budget for claim, automatic redemption and any tide opening:',E.formatEther(reserve));
         if(balance<reserve)throw Error('Fund '+wallet.address+' before mining. Available ETH: '+E.formatEther(balance));
-        const proofDir=path.join(os.homedir(),'.tid73','work','1',TIDE,wallet.address);
-        fs.mkdirSync(proofDir,{recursive:true,mode:0o700});
         const proofPath=path.join(proofDir,slot+'.json');
         if(!fs.existsSync(proofPath)){
             const devices=JSON.parse(execFileSync(python,['miner.py','devices'],{encoding:'utf8'}));
@@ -135,7 +146,7 @@ async function run() {
         console.log('Proof saved. Retry this slot with: npm run mainnet -- mine '+slot);
         await send(c.claim,[slot,key.root,proof.nonces]);
         if(await c.owner(slot)!==key.root)throw Error('Could not confirm lot ownership.');
-        await redeemClaim();
+        await redeemClaim(slot,key);
     } finally { await provider.destroy(); }
 }
 run().catch(e=>{console.error(e.shortMessage || e.message);process.exitCode=1});
