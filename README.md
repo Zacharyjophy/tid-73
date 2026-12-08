@@ -1,52 +1,19 @@
-# TID-73 以太潮汐发行协议
+# TID-73 | Ethereum Tide Protocol
 
-[官网、转账与直接挂单操作手册](TRANSFERS.md) · [协议规范](TID73.md)
-协议与首发 TIDE 参数请先阅读 [TID73.md](TID73.md)。每十五分钟，下一批密叶开放搜索。参与者用显卡寻找符合公开难度的叶节点，把发现记到以太坊，再用一次性哈希签名决定何时出售。矿工、签名人和代付 Gas 的账户可以分别承担不同职责。
+Mine locally, trade an unredeemed lot, or redeem it into TIDE. This repository runs a local Ethereum test network.
 
-## 下载后运行
-需要 Node 22+、Python 3.11、支持 OpenCL 的显卡和厂商驱动。在解压或 git clone 的目录运行以下命令，Windows 使用 PowerShell。Linux 将激活命令换成 source .venv/bin/activate。
+## Quick start
+Install Node 22+, Python 3.11, a vendor OpenCL driver and an OpenCL GPU. Create and activate a Python virtual environment in the repository.
 
-~~~powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-npm install
-python miner.py devices
-python miner.py bench --seconds 20
-npm start
-~~~
+    python -m venv .venv
+    # Windows PowerShell: .\.venv\Scripts\Activate.ps1
+    # Linux: source .venv/bin/activate
+    python -m pip install -r requirements.txt
+    npm install
+    python miner.py devices
+    npm start
 
-另开一个已激活相同 Python 环境的终端。打开 http://127.0.0.1:18732 可查看随链状态刷新的市场。
-~~~powershell
-node client.mjs mine 0,1,2,3
-node client.mjs sell 0 0.015
-node client.mjs buy 0 0.015
-node client.mjs withdraw
-~~~
-撤单用 node client.mjs cancel 0。购买命令显式传入预期 ETH 价格。示例收付均为本地测试 ETH，买方使用第二个测试账户。已占用的叶位会跳过。未开放的潮次由合约拒绝；换用已开放且未占用的编号。当前界面展示报价；下单与签名在本机 CLI 内完成。报价默认有效一天。市场无需全局资产授权，成交与归属更新在一笔交易内完成。观察器按区块读取 Found / Offer / Trade 等事件；本地视图轮询，公开节点仍需补齐重组与最终性处理。
+Open http://127.0.0.1:18732 and launch the local miner from Home. The Market tab supports direct lot sales from the moment a successful claim is indexed, as well as wallet transfers and grouped ERC-20 orders. See [Operator guide](TRANSFERS.md) and [Protocol specification](TID73.md).
 
-## 叶位、难度与发行时间
-一季 73 潮，每潮 128 个独立叶位，从 0 编号至 9343。起点是部署的链上时间。第 72 潮在第 64,800 秒开放。再多机器也不能提前完成最后一潮。缺席、算力不足、手续费或错过交易会延后完成。任何人均可开放到期潮次并锁定前一区块哈希。公开内存池和区块生产者会影响竞争，不保证公平抽签。每个位只接受第一个有效发现；热门位的落败计算也消耗电力。
-
-正式参数 D(i)=2^40+i·2^32，按叶位线性增长，并非按领取先后。用 64 位均匀前缀与 floor(2^64/D) 严格比较，单段实际期望尝试次数为 2^64/floor(2^64/D)，与线性目标有轻微整数取整误差。末位约为首位的 37.50 倍。以 5.099 GH/s 单卡为例，四段合计首位平均约 14.4 分钟，末位约 9 小时。单次随机搜索可能很快或很慢，成本随设备、电价、抢位竞争而变。固定按时间解锁防止早完售。需求、流动性和供给共同影响成交价，没有收益或价格保证。本地测试链采用低难度；正式参数已写入合约构造检查。
-
-挑战绑定 chainId、合约、潮次区块锚、叶位、所有者 Lamport 公钥摘要。GPU 搜索 RFC 8554 LMS 叶节点哈希格式 H(I || u32(r) || u16(0x8282) || K)，本协议以挑战前八字节和候选 nonce 构造 I，以 16384+i 构造 r，以完整挑战为 K。产物是公开可复算的合成测试向量，不能用作有效的 LMS 签名或证明破解密码。所有权授权采用独立的 Lamport 一次性签名；挂单和撤单必须轮换承诺。每份资产每一代密钥单独生成，客户端在签名前排他写入唯一订单日志，防止重试时用同一个密钥签另一份消息。生产钱包仍需加密备份、原子恢复及多进程崩溃演练。本地 .lab 目录含实验密钥，避免上传或用于真实资产。
-
-## 为什么选择以太坊
-发现由同一份合约验算，第三方可以复核归属、报价和成交事件。ETH 提供报价、付款和结算单位，合约可原子交换密叶与 ETH 并给卖方记入可提余额。显卡承担搜索，链上只复算获胜结果。跨链重放通过域分离隔开。每次出售授权包含 16 KiB 的 Lamport 开口和配对哈希，上 L1 的数据与执行费用需要实测。整份兑换权使用原生市场。兑换后的 ERC-20 余额可由兼容钱包显示和转移。底层共识、Gas 钱包及硬件证明链各有自身的量子安全假设。
-
-## 客户端、GPU 与自动化
-单机多卡按任务轮转分配，每个 OpenCL GPU 独立队列；要并行使用 N 张卡至少提供 N 个叶位。默认每批 2^23 个候选，--batch 可调整内核提交规模。当前实测 Windows NVIDIA 4070 SUPER；AMD、Intel、Linux、多实体 GPU 和 macOS 未实机验收。JSON 任务格式为 [[slot,challengeHex,work],...]，miner.py mine --jobs jobs.json 输出 JSON。GPT 等代理可调用 CLI 和读取 JSON，不能因此免除 PoW。若要求限制机器人身份，开放协议无法判断操作者是否为人。SHA-256 本身可以由 ASIC 或 CPU 加速。正式合约要求外部设备证据门，生产级可信执行验证器尚未交付，本地 31337 测试链显式关闭此门。没有实测的 GPU 型号或 AI 服务不标注认证兼容。
-
-## 重现与测试边界
-npm test 在内存 EVM 编译部署并用真实 GPU 解四份挑战，再验证重复提交、一次性授权出售、错误付款、成交、提现及 18 小时前后边界。node supply.mjs 给每潮 10,000 个逻辑设备无限算力，验证最早耗尽时间。npm run load 对运行中的本地市场状态接口发 10,000 次请求，并发 100。本机实测约 7,276 请求/秒，P95 约 42ms。本地缓存读吞吐不能外推为链上写吞吐。20 秒 GPU 压测约 5.089 GH/s，12 秒复测约 5.099 GH/s，热身后利用率 95–97%，约 142–168W。持续高温、设备掉线与万台真机并发写入尚未验收。运行 PYTHON 可通过 SYNDREL_PYTHON 环境变量指定。Ganache 及可解锁的测试账户只绑定回环地址；不要将开发 RPC 暴露到公网。
-
-密码学依据见 [RFC 8554 §5.3](https://www.rfc-editor.org/rfc/rfc8554.html#section-5.3)，以太坊实现见 [go-ethereum](https://github.com/ethereum/go-ethereum)。Syndrel 是本原型的工作名称，尚未进行商标查重。
-
-## v2 四段工作证明
-每份提交包含四个有序 nonce。第一段绑定部署、公钥、叶位和潮次锚点，之后每段以上一段完整摘要为挑战。本地 GPU 搜索，本地 CPU 复核，合约在一笔交易中独立验证四段。平均总工作量乘四；无需运营服务器收集候选值。数学证明无法区分远程显卡、专用硬件或 AI 操作。设备认证仍待接入。
-
-## 发布候选名称 · TIDE-73（以太潮汐协议）
-73 潮、每潮 128 个叶位、四段工作证明。TIDE-73 是项目协议名，名称尚未查重。当前仅供独立本地实验，每个下载者启动的是自己的测试链，没有共同的公共赛季。不能向测试账户存入真实资金。本地竞争测试命令为 node contention.mjs，1000 个独立测试账户各持有有效的四段 GPU 证明，在相同叶位开放后一起进入交易池。验收条件为一次归属、999 次回滚，以及获胜承诺完全匹配。使用单块显卡批量求解和低测试难度。失败上链交易消耗 Gas。
-
-
+## Verification
+Run npm test, node contention.mjs, python test_transfer.py and node supply.mjs. With npm start running, npm run load exercises the local read endpoint. SYNDREL_PYTHON selects the Python interpreter for CLI mining. This test network binds to loopback. Keep the .lab directory private.

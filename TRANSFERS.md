@@ -1,28 +1,23 @@
-# 转账与直接挂单
+# TID-73 operator guide
 
-先在仓库目录运行 npm start，浏览器打开 http://127.0.0.1:18732。钱包连接本地 RPC http://127.0.0.1:18546，链 ID 31337。日常操作使用测试 ETH 支付 Gas。网页通过浏览器钱包签名，网站不接收私钥。这是本地网络；另一台机器启动自己的节点会得到独立账本。
+Start the local service with npm start after installing the Node and Python dependencies. Open http://127.0.0.1:18732. Home is the mining console. Choose up to four unlocked slots and select Start local GPU miner. Confirming launches the native OpenCL worker on this computer. The local CLI pays test gas. Keep the service running while you browse the market. The browser never receives a private key.
 
-## 先确认手上是哪种资产
-一次有效发现给你一份可兑 1,000 TIDE 的权利。兑换权由本机的一次性哈希密钥控制。执行 node client.mjs redeem 叶位 收款地址 后，该份额永久兑换，普通以太坊钱包控制到账的 TIDE。钱包需要手动导入时，TIDE 合约地址可从本站 /state 的 token 字段查看，小数位为 0。每次签名前请核对链与部署。
+## Sell a newly mined lot
+Once a successful claim is indexed, Market → Mined lots shows the slot if its key is present on this machine. Enter a total ETH price and select List lot. Listing uses the local one-time key and rotates it. The payout address is the local CLI seller account. Other participants can buy the full redemption right; the local demonstration uses a second CLI account for purchases and stores its new key on the same machine. Listings expire after one day. Cancel a live listing in Mined lots. Run node client.mjs withdraw to withdraw proceeds credited to the local CLI seller. A connected browser wallet can withdraw only its own credit. Listing is optional.
 
-## 官网
-连接钱包后可看到可用 TIDE 和待提 ETH。转账时填写完整收款地址和正整数数量，核对后在钱包确认。挂单时填出售数量与**整单 ETH 总价**。例如出售 100 TIDE，填 0.015 ETH，即单价 0.00015 ETH。挂单上链时这 100 TIDE 进入合约托管，其他人点击买入，一次付清后立即获得全部数量。卖家点击撤单可取回尚未成交的整单。成交款先进入卖家的合约余额，再点「提取 ETH」到当前钱包。撤单和成交同时发生时以链上执行顺序为准。官网只展示直接报价，暂不提供撮合、部分成交或订单簿。
+## Transfer or sell redeemed tokens
+Use node client.mjs redeem SLOT ADDRESS to redeem a whole lot to an Ethereum wallet. Connect that wallet to local chain 31337, RPC http://127.0.0.1:18546. Transfer an integer number of TIDE or post up to 100 groups. Each price is the total ETH per group. The contract escrows the tokens. A buyer can sweep up to 100 groups by ascending price per token. A stale selected order reverts the entire sweep. Buyers pay network gas, including for reverted transactions.
 
-## CLI
-以下命令适用于本地测试账户。转账、挂单、撤单、提现默认使用第一个测试账户，购买使用第二个；浏览器采用用户实际连接的钱包。
-~~~text
-node client.mjs transfer 收款地址 73
-node client.mjs post 100 0.015
-node client.mjs unlist 订单号
-node client.mjs fill 订单号 0.015
-node client.mjs withdraw
-~~~
-post 成功后打印订单号；报价单位为测试 ETH。sell / buy / cancel 仍用于兑换前的整份叶位。普通 TIDE 转账和挂单使用上面的 transfer / post / fill / unlist。默认资产为 TIDE，CLI 可用 TID_ASSET 选择其他系列。挖矿进程可继续在另一终端运行，先前已兑换的余额随时可转、可卖；买家不需要矿工软件或 GPU。
+## Terminal commands
+    node client.mjs mine 0,1
+    node client.mjs sell SLOT ETH
+    node client.mjs cancel SLOT
+    node client.mjs buy SLOT ETH
+    node client.mjs redeem SLOT ADDRESS
+    node client.mjs transfer ADDRESS AMOUNT
+    node client.mjs post AMOUNT ETH
+    node client.mjs unlist ORDER
+    node client.mjs fill ORDER ETH
+    node client.mjs withdraw
 
-## Python 验收
-安装 README 中的 Node 和 Python 依赖，使用已激活的 GPU 环境执行 python test_transfer.py。测试会另起临时内存链，通过 JSON-RPC 直接调用合约，完成 GPU 发现、签名兑换、转账、余额不足拒绝、托管、撤单权限、退款、错误报价拒绝、成交、重复成交拒绝与提现。全过程使用临时测试账户。代码位于 test_transfer.py 和 test-node.mjs。
-
-## 官网四个入口
-首页展示首发 TIDE、发行上限、当前潮次与已兑换量。挖矿页可调用本机 CLI 运行一批最多四个叶位的任务；该入口仅接受来自回环地址官网的同源请求，本机测试账户支付测试 Gas。网页钱包只用于市场操作。市场页支持转账、分组挂单、单组买入、扫货、撤单与提现。文献页提供协议、操作手册和哈希签名资料。
-
-分组挂单由三个数确定：组数、每组 TIDE 数量、每组 ETH 总价。一次最多创建 100 个可单独成交的组。扫货输入 1–100 组，客户端按单枚价格从低到高选单，同价优先较小订单号，排除本人挂单。确认框列出总数量、总价格与订单号。签名后任何选中订单失效，整笔交易回滚，不会换成更贵的订单。回滚仍消耗网络 Gas。组数大时请查看钱包的实际估算。批量交易合约在当前本地链使用独立部署，旧版资产和订单不会自动迁移。
+Run python test_transfer.py in the GPU-enabled Python environment to test transfers, grouped sales, cancellations, sweeps and ETH withdrawals on an isolated EVM.

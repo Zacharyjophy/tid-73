@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s),note=s=>$('#notice').textContent=s;
 const abi=['function balanceOf(address) view returns(uint256)','function credit(address) view returns(uint256)','function withdraw()','function transfer(address,uint256) returns(bool)','function postGroups(uint128,uint128,uint8)','function cancelSale(uint256)','function sweep(uint256[]) payable'];
 let state,account,contract,busy=false;
 function route(){
- const page=['mine','market','docs'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
+ const page=['market','docs'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
  document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==page);
  document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0);
 }
@@ -24,29 +24,52 @@ function renderOrders(){
  const list=$('#orders');list.replaceChildren();
  for(const o of [...state.sales].sort(rank)){const row=document.createElement('div');row.className='order';const own=o.seller.toLowerCase()===account?.toLowerCase();
  for(const value of ['#'+o.id,fmt(o.amount)+' TIDE',o.price+' ETH']){const el=document.createElement('span');el.textContent=value;row.append(el)}
- const btn=document.createElement('button');btn.textContent=own?'撤单':'买入';btn.onclick=()=>act(()=>own?['撤回 #'+o.id,()=>contract.cancelSale(o.id)]:purchase([o]));row.append(btn);list.append(row)}
- if(!state.sales.length)list.textContent='当前没有有效挂单。';
+ const btn=document.createElement('button');btn.textContent=own?'Cancel':'Buy';btn.onclick=()=>act(()=>own?['Cancel order #'+o.id,()=>contract.cancelSale(o.id)]:purchase([o]));row.append(btn);list.append(row)}
+ if(!state.sales.length)list.textContent='No open listings.';
 }
 async function refresh(){
  const data=await(await fetch('/state')).json(),changed=JSON.stringify(data.sales)!==JSON.stringify(state?.sales);
- state=data;if(changed)renderOrders();$('#slots').textContent=fmt(state.unlocked);$('#minted').textContent=fmt(state.minted);const n=state.unlocked/128;$('#tide').textContent='第 '+n+' / 73 潮　·　每潮开放 128 份';[...stripes.children].forEach((el,i)=>el.classList.toggle('open',i<n));
+ const lotsChanged=JSON.stringify([data.localLots,data.offers])!==JSON.stringify([state?.localLots,state?.offers]);
+ if(!state && data.nextSlot<data.unlocked){$('#slotids').value=data.nextSlot;$('#cmd').textContent='node client.mjs mine '+data.nextSlot}
+ state=data;if(lotsChanged)renderLots();if(changed)renderOrders();$('#slots').textContent=fmt(state.unlocked);$('#minted').textContent=fmt(state.minted);const n=state.unlocked/128;$('#tide').textContent='Tide '+n+' / 73 · 128 lots per tide';[...stripes.children].forEach((el,i)=>el.classList.toggle('open',i<n));
  if(contract){const [b,c]=await Promise.all([contract.balanceOf(account),contract.credit(account)]);$('#balance').textContent=fmt(b);$('#credit').textContent=ethers.formatEther(c)}
 }
-async function connect(){if(!window.ethereum)throw Error('此浏览器未检测到钱包。请使用支持以太坊钱包的浏览器。');
- const p=new ethers.BrowserProvider(window.ethereum);await p.send('eth_requestAccounts',[]);if((await p.getNetwork()).chainId!==31337n)throw Error('请切换至本地测试链 31337。');await refresh();
- if(await p.getCode(state.token)==='0x')throw Error('合约与本地 RPC 不匹配');const signer=await p.getSigner();account=await signer.getAddress();contract=new ethers.Contract(state.token,abi,signer);$('#connect').textContent=account.slice(0,6)+'…'+account.slice(-4);renderOrders();await refresh()}
-async function act(plan){if(busy)return;busy=true;try{if(!contract)await connect();const [summary,send]=plan();if(!confirm(summary+'\n网络 Gas 另计。确认提交？'))return;const tx=await send();note('已提交 · '+tx.hash);await tx.wait();note('已确认 · '+tx.hash);await refresh()}catch(e){note(e.shortMessage||e.message)}finally{busy=false}}
+async function connect(){if(!window.ethereum)throw Error('No Ethereum wallet detected. Open this page in a wallet-enabled browser.');
+ const p=new ethers.BrowserProvider(window.ethereum);await p.send('eth_requestAccounts',[]);if((await p.getNetwork()).chainId!==31337n)throw Error('Switch to local chain 31337.');await refresh();
+ if(await p.getCode(state.token)==='0x')throw Error('Contract missing on the connected RPC.');const signer=await p.getSigner();account=await signer.getAddress();contract=new ethers.Contract(state.token,abi,signer);$('#connect').textContent=account.slice(0,6)+'…'+account.slice(-4);renderOrders();await refresh()}
+async function act(plan){if(busy)return;busy=true;try{if(!contract)await connect();const [summary,send]=plan();if(!confirm(summary+'\nNetwork gas is additional. Submit?'))return;const tx=await send();note('Submitted · '+tx.hash);await tx.wait();note('Confirmed · '+tx.hash);await refresh()}catch(e){note(e.shortMessage||e.message)}finally{busy=false}}
 $('#connect').onclick=()=>connect().catch(e=>note(e.message));for(const ev of ['accountsChanged','chainChanged'])window.ethereum?.on?.(ev,()=>location.reload());
-function purchase(rows){const total=rows.reduce((n,r)=>n+ethers.parseEther(r.price),0n),units=rows.reduce((n,r)=>n+BigInt(r.amount),0n),ids=rows.map(r=>r.id);return ['买入 '+ids.length+' 组，共 '+fmt(units)+' TIDE，合计 '+ethers.formatEther(total)+' ETH。订单 '+ids.join(', '),()=>contract.sweep(ids,{value:total})]}
-$('#sweepBtn').onclick=()=>act(()=>{const n=Number($('#sweepN').value);if(!Number.isInteger(n)||n<1||n>100)throw Error('扫货组数应在 1–100 之间');const rows=state.sales.filter(o=>o.seller.toLowerCase()!==account.toLowerCase()).sort(rank).slice(0,n);if(rows.length!==n)throw Error('可买挂单仅有 '+rows.length+' 组，请调整数量。');return purchase(rows)});
-$('#send').onsubmit=e=>{e.preventDefault();act(()=>{const f=new FormData(e.target),to=ethers.getAddress(f.get('to')),n=BigInt(f.get('qty'));if(to===ethers.ZeroAddress||n<=0n)throw Error('收款地址或数量有误');return ['转给 '+to+'　'+fmt(n)+' TIDE',()=>contract.transfer(to,n)]})};
-function quote(){const f=new FormData($('#post')),g=BigInt(f.get('groups')),n=BigInt(f.get('qty')),v=ethers.parseEther(f.get('price'));if(g<1n||g>100n||n<1n||v<1n)throw Error('请核对数量和价格');return {g,n,v,summary:g+' 组 × '+n+' TIDE，共 '+fmt(g*n)+' TIDE，总报价 '+ethers.formatEther(g*v)+' ETH'}}
-$('#post').oninput=()=>{try{$('#postSum').textContent=quote().summary}catch{$('#postSum').textContent='填写数量与价格后核对总额'}};
+function purchase(rows){const total=rows.reduce((n,r)=>n+ethers.parseEther(r.price),0n),units=rows.reduce((n,r)=>n+BigInt(r.amount),0n),ids=rows.map(r=>r.id);return ['Buy '+ids.length+' groups for '+fmt(units)+' TIDE, total '+ethers.formatEther(total)+' ETH. Orders: '+ids.join(', '),()=>contract.sweep(ids,{value:total})]}
+$('#sweepBtn').onclick=()=>act(()=>{const n=Number($('#sweepN').value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Choose between 1 and 100 groups.');const rows=state.sales.filter(o=>o.seller.toLowerCase()!==account.toLowerCase()).sort(rank).slice(0,n);if(rows.length!==n)throw Error('Available groups: '+rows.length+'. Choose a smaller sweep.');return purchase(rows)});
+$('#send').onsubmit=e=>{e.preventDefault();act(()=>{const f=new FormData(e.target),to=ethers.getAddress(f.get('to')),n=BigInt(f.get('qty'));if(to===ethers.ZeroAddress||n<=0n)throw Error('Invalid recipient or quantity.');return ['Send to '+to+'　'+fmt(n)+' TIDE',()=>contract.transfer(to,n)]})};
+function quote(){const f=new FormData($('#post')),g=BigInt(f.get('groups')),n=BigInt(f.get('qty')),v=ethers.parseEther(f.get('price'));if(g<1n||g>100n||n<1n||v<1n)throw Error('Check quantity and price.');return {g,n,v,summary:g+' groups × '+n+' TIDE, total '+fmt(g*n)+' TIDE for '+ethers.formatEther(g*v)+' ETH'}}
+$('#post').oninput=()=>{try{$('#postSum').textContent=quote().summary}catch{$('#postSum').textContent='Enter a quantity and price to see the total.'}};
 $('#post').onsubmit=e=>{e.preventDefault();act(()=>{const {g,n,v,summary}=quote();return [summary,()=>contract.postGroups(n,v,g)]})};
-$('#withdraw').onclick=()=>act(()=>['提取全部已成交货款至 '+account,()=>contract.withdraw()]);
+$('#withdraw').onclick=()=>act(()=>['Withdraw all proceeds to '+account,()=>contract.withdraw()]);
 $('#slotids').oninput=()=>$('#cmd').textContent='node client.mjs mine '+$('#slotids').value;
 $('#mineBtn').onclick=async()=>{try{const slots=$('#slotids').value.split(',').map(s=>/^\d+$/.test(s.trim())?Number(s):-1);
- if(!slots.length||slots.length>4||slots.some(n=>n<0||n>=state.unlocked))throw Error('请选择已开放的叶位，每批最多四个');
- if(!confirm('在本机 GPU 上挖叶位 '+slots.join(', ')+'，由本地 CLI 支付测试 Gas？'))return;
+ if(!slots.length||slots.length>4||slots.some(n=>n<0||n>=state.unlocked))throw Error('Choose up to four unlocked slots.');
+ if(!confirm('Start the local GPU miner for slots '+slots.join(', ')+'? The local CLI account pays test gas.'))return;
  const r=await fetch('/mining',{method:'POST',headers:{'Content-Type':'application/json','X-TID-Local':'1'},body:JSON.stringify({slots})});const j=await r.json();if(!r.ok)throw Error(j.error);$('#job').textContent=j.message}catch(e){$('#job').textContent=e.message}};
-async function poll(){try{await refresh();const j=await(await fetch('/mining')).json();$('#mineBtn').disabled=j.running;if(!$('#mineBtn').matches(':focus')||j.running)$('#job').textContent=j.message}catch{note('读取节点失败，请检查本地服务。')}setTimeout(poll,2500)}poll();
+async function poll(){try{await refresh();const j=await(await fetch('/mining')).json();$('#mineBtn').disabled=j.running;$('#job').textContent=j.message}catch{note('Node unavailable. Check the local service.')}setTimeout(poll,2500)}poll();
+let lotPending=false;
+async function lotAction(action,slot,price,sequence){
+ if(lotPending)return;
+ if(action!=='cancel'){try{if(ethers.parseEther(price)<=0n)throw Error()}catch{note('Enter a positive price in ETH.');return}}
+ const summary=action==='buy'?'Buy with the local test buyer account. The new lot key stays on this machine.':action==='sell'?'List with the local lot key. Sale proceeds go to the local CLI payout account.':'Cancel the listing using the local lot key.';
+ if(!confirm(summary+'\nLot #'+slot+(price?' · '+price+' test ETH':'')+'\nSubmit?'))return;
+ lotPending=true;try{note('Submitting lot transaction…');const r=await fetch('/lot',{method:'POST',headers:{'Content-Type':'application/json','X-TID-Local':'1'},body:JSON.stringify({action,slot,price,sequence})});const j=await r.json();if(!r.ok)throw Error(j.error);note(j.message);await refresh()}catch(e){note(e.message)}finally{lotPending=false}
+}
+function renderLots(){
+ const mine=$('#lots'),market=$('#lotOffers');mine.replaceChildren();market.replaceChildren();
+ for(const slot of state.localLots){
+  const active=state.offers.find(o=>o.slot===slot),line=document.createElement('div'),label=document.createElement('strong'),price=document.createElement('input'),button=document.createElement('button');
+  line.className='lotline';label.textContent='Lot #'+slot;price.placeholder='Total price in ETH';price.setAttribute('aria-label','Listing price for lot '+slot);price.inputMode='decimal';
+  button.textContent=active?'Cancel listing':'List lot';button.onclick=()=>lotAction(active?'cancel':'sell',slot,active?'':price.value);line.append(label);if(!active)line.append(price);line.append(button);mine.append(line)
+ }
+ for(const o of state.offers){
+  const line=document.createElement('div'),button=document.createElement('button');line.className='lotline';line.append('Lot #'+o.slot+' · 1,000 TIDE · '+o.price+' test ETH');button.textContent='Buy lot';button.onclick=()=>lotAction('buy',o.slot,o.price,o.sequence);line.append(button);market.append(line)
+ }
+ if(!state.localLots.length)mine.textContent='No unredeemed lots in this local miner.';
+ if(!state.offers.length)market.textContent='No lots listed.';
+}

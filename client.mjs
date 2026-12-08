@@ -45,7 +45,7 @@ if(op==='mine'||op==='prepare'){
  if(await c.orderMessage(slot,rec.next,rec.o)!==rec.msg)throw Error('Order changed');
  await(await c.order(slot,rec.next,rec.o,sign({sk,pub},rec.msg))).wait();
 }else if(op==='buy'){
- const slot=Number(ids),seq=await c.sequence(slot),o=await c.offers(slot);if(o.price!==E.parseEther(arg))throw Error('Price changed');await(await c.buy(slot,seq,saveKey().root,{value:o.price})).wait();
+ const slot=Number(ids),seq=await c.sequence(slot),o=await c.offers(slot);if((process.env.TID_EXPECT_SEQ && seq!==BigInt(process.env.TID_EXPECT_SEQ))||o.price!==E.parseEther(arg))throw Error('Price changed');await(await c.buy(slot,seq,saveKey().root,{value:o.price})).wait();
 }else if(op==='transfer'){
  const tx=await c.transfer(E.getAddress(ids),BigInt(arg));await tx.wait();console.log(tx.hash);
 }else if(op==='post'){
