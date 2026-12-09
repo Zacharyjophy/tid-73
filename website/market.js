@@ -64,9 +64,11 @@
   fillStart=Math.max(0,Math.min(fillStart,rows.length-1));
   fillHead=head;fillAsset=selected;
   const visible=rows.slice(fillStart,fillStart+pageSize);
-  const signature=JSON.stringify([selected,fillStart,rows.length,visible]);
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const signature=JSON.stringify([zone,selected,fillStart,rows.length,visible]);
   if(signature===fillSignature)return;
   fillSignature=signature;
+  el('fillTimeHeading').textContent=zone?'Time ('+zone.replaceAll('_',' ')+')':'Local time';
   el('fillUnits').textContent='Amount ('+asset.symbol+')';
   const fills=el('marketFills');
   const oldPositions=new Map(Array.from(fills.children,r=>[r.dataset.id,r.offsetTop]));
@@ -75,8 +77,9 @@
    const row=node('tr','','fillRow');row.dataset.id=f.id;
    const time=node('time','Time unavailable');
    if(f.timestamp){
-    const iso=new Date(f.timestamp*1000).toISOString();
-    time.dateTime=iso;time.replaceChildren(node('span',iso.slice(0,10)),node('span',iso.slice(11,19)));
+    const clock=localTimestamp(f.timestamp);
+    time.dateTime=clock.iso;time.title=clock.date+' '+clock.time+' '+clock.zone;
+    time.replaceChildren(node('span',clock.date),node('span',clock.time));
    }
    const when=node('td',''),amount=node('td',fmt(f.amount)),total=node('td','');
    when.append(time);

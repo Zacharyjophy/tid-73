@@ -2,6 +2,16 @@ const hiddenSiteAsset='0xcf711863ef197900c38f0acd12404d45f40d21bf';
 const holderSearch=document.querySelector('#findHolder');
 let publicState,holderPage=0,showSenders=false;
 const number=n=>Number(n).toLocaleString('en-US');
+function localTimestamp(seconds){
+ const date=new Date(seconds*1000),pad=value=>String(value).padStart(2,'0');
+ const offset=-date.getTimezoneOffset(),minutes=Math.abs(offset);
+ return {
+  date:[date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join('-'),
+  time:[date.getHours(),date.getMinutes(),date.getSeconds()].map(pad).join(':'),
+  zone:'UTC'+(offset>=0?'+':'-')+pad(Math.floor(minutes/60))+':'+pad(minutes%60),
+  iso:date.toISOString()
+ };
+}
 function explorer(kind,value,text){
  const a=document.createElement('a');a.href='https://etherscan.io/'+kind+'/'+value;a.textContent=text;a.target='_blank';a.rel='noopener';return a;
 }
@@ -32,7 +42,8 @@ document.querySelector('#nextPage').onclick=()=>{holderPage++;holders()};
 function renderPublic(data){
  const previous=publicState;publicState=data;
  document.documentElement.dataset.chainStatus=Date.now()/1000-data.timestamp<=180?'live':'delayed';
- document.querySelector('#sync').textContent=(Date.now()/1000-data.timestamp>180?'Last indexed':'Ethereum')+' · Block '+number(data.block)+' · '+new Date(data.timestamp*1000).toLocaleTimeString('en-GB',{timeZone:'UTC'})+' UTC';
+ const clock=localTimestamp(data.timestamp);
+ document.querySelector('#sync').textContent=(Date.now()/1000-data.timestamp>180?'Last indexed':'Ethereum')+' · Block '+number(data.block)+' · '+clock.time+' '+clock.zone;
  if(previous?.block===data.block)return;
  document.querySelector('#claims').textContent=number(data.claims);
  document.querySelector('#holdersCount').textContent=number(data.holders.length);
